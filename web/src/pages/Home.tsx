@@ -44,8 +44,8 @@ export default function Home() {
           </ol>
           <p className="mt-3 text-sm text-muted">
             {kind === 'Bingo'
-              ? 'Falder bonusordet i midten, vinder pladen med det samme. Ellers vinder flest ord. Står det lige, er den foran, der først fik sit sidste ord. Falder det på samme ord, deler I pladsen.'
-              : 'Flest point vinder. Står det lige, afgør gættet på “Danmark/-s” det, når talens tekst er hentet.'}
+              ? 'Falder bonusordet i midten, vinder pladen med det samme. Ellers vinder flest ord. Står det lige, er den foran, der først nåede så mange ord. Faldt det på samme ord, vinder den med den største rest: chancetallene for de felter, der mangler, lagt sammen.'
+              : 'Flest point vinder. Står det lige, afgør gættet på “Danmark/-s” det, når talens tekst er hentet. Er gættet også lige godt, vinder den største rest: chancetallene for de felter, der mangler, lagt sammen.'}
           </p>
         </>
       )}
@@ -56,11 +56,12 @@ export default function Home() {
 function detail(b: Board, t: Standing, kind: Kind, s: State) {
   if (kind === 'Points') {
     const guess = b.danmark === null ? 'intet gæt på Danmark' : `gæt på Danmark: ${b.danmark}`;
-    return `${t.hits}/12 ord, ${s.locked && b.joker ? `joker: ${b.joker}, ` : ''}${guess}`;
+    return `${t.hits}/12 ord, ${s.locked && b.joker ? `joker: ${b.joker}, ` : ''}${guess}, rest ${t.rest}`;
   }
   if (t.bonus) return `Vundet på bonusordet “${b.bonus}”`;
-  if (t.fullRank) return `Fuld plade på “${t.fullWord}”`;
-  return t.lineRank ? `Række på “${t.lineWord}”` : 'Ingen række endnu';
+  if (t.fullRank) return `Fuld plade på “${t.fullWord}”, rest ${t.rest}`;
+  if (!t.lastWord) return 'Ingen ord endnu';
+  return `${t.hits}. ord: “${t.lastWord}”, ${t.lineRank ? `række på “${t.lineWord}”` : 'ingen række'}, rest ${t.rest}`;
 }
 
 function Prizes({ rows, none }: { rows: { t: Standing; b: Board }[]; none: string }) {

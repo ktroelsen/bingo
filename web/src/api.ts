@@ -50,10 +50,12 @@ export type Kind = 'Bingo' | 'Points';
 export type Board = { id: string; kind: Kind; no: number; name: string | null; words: string[]; bonus: string | null; joker: string | null; danmark: number | null };
 /** at: place in the speech, or in the order of the calls. quote only once the text is out. */
 export type Hit = { at: number; count: number; quote: string | null };
-export type Word = { text: string; points: number; hit: Hit | null };
+export type Word = { text: string; points: number; /** 1 (wildest) to the number of words (surest). */ chance: number; hit: Hit | null };
 export type Standing = {
   id: string; rank: number; hits: number; points: number;
   lineRank: number | null; fullRank: number | null; lineWord: string | null; fullWord: string | null;
+  /** The word that brought it to this many, and the chances of the missing fields added up (settles ties). */
+  lastWord: string | null; rest: number;
   /** The bonus word fell: the board has won. */
   bonus: boolean;
 };

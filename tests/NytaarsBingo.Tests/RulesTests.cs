@@ -62,8 +62,8 @@ public class RulesTests
         Assert.Equal((1, 1, 3, null), (t["first"].FullRank, t["tie"].FullRank, t["late"].FullRank, t["short"].FullRank));
         Assert.Equal((1, 1, 3, 4), (t["first"].Rank, t["tie"].Rank, t["late"].Rank, t["short"].Rank));
         Assert.Equal("Australien", t["first"].FullWord);
-        // Row 1 of three boards is complete at "Verden"; "tie" needs its middle row (Børn, Unge).
-        Assert.Equal((1, 1, 1, 4), (t["first"].LineRank, t["late"].LineRank, t["short"].LineRank, t["tie"].LineRank));
+        // Row 1 of three boards is complete at "Verden"; what they missed then settles it. "tie" needs its middle row.
+        Assert.Equal((1, 2, 3, 4), (t["first"].LineRank, t["late"].LineRank, t["short"].LineRank, t["tie"].LineRank));
     }
 
     [Fact]
@@ -79,6 +79,23 @@ public class RulesTests
         var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
         Assert.Equal(["sooner", "later", "full"], t.Select(s => s.Id));
         Assert.Equal((true, false, 1), (t[0].Bonus, t[2].Bonus, t[2].FullRank));
+    }
+
+    [Fact]
+    public void Every_word_has_its_own_chance_and_the_likeliest_rest_settles_a_tie()
+    {
+        Assert.Equal(Enumerable.Range(1, 413), Words.All.Select(w => w.Chance).Order());
+        Assert.All(Words.All.Zip(Words.All.Skip(1)), p => Assert.True(p.First.Odds <= p.Second.Odds && p.First.Chance > p.Second.Chance));
+        var g = new GameDoc
+        {
+            Boards = [Bingo("wild", 0, 1, 2, 3, 4, 5, 6, 8), Bingo("near", 0, 1, 2, 3, 4, 5, 6, 7), Bingo("full", 0, 1, 2, 3, 4, 5, 6, 6), Bingo("full2", 0, 1, 2, 3, 4, 5, 6, 6)],
+            Speech = new() { Text = "Grønland Europa Verden Børn Unge Isabella Ukraine" },
+        };
+        (g.Boards[2].Bonus, g.Boards[3].Bonus) = ("Johnny Reimar", "Kina"); // all eight said: only the bonus is left
+        var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
+        Assert.Equal([("full2", 1), ("full", 2), ("near", 3), ("wild", 4)], t.Select(s => (s.Id, s.Rank)));
+        Assert.Equal(("Ukraine", Words.Find("Australien")!.Chance), (t[2].LastWord, t[2].Rest));
+        Assert.Equal((1, 2), (t[0].FullRank, t[1].FullRank));
     }
 
     [Fact]

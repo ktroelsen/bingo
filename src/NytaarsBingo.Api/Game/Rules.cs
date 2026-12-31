@@ -3,8 +3,8 @@ namespace NytaarsBingo.Api.Game;
 /// <summary>Where a word fell. At: its place in the speech (or in the order of the calls).</summary>
 public record Hit(int At, int Count, string? Quote);
 
-/// <summary>Rank 1 is best; equal boards share it. LineRank/FullRank: bingo only, null until reached.</summary>
-public record Standing(string Id, int Rank, int Hits, int Points, int? LineRank, int? FullRank, string? LineWord, string? FullWord, bool Bonus = false);
+/// <summary>Rank 1 is best; equal boards share it. LastWord: the word that brought it to this many. Rest: the chances of the fields still missing, added up. LineRank/FullRank: bingo only, null until reached.</summary>
+public record Standing(string Id, int Rank, int Hits, int Points, int? LineRank, int? FullRank, string? LineWord, string? FullWord, string? LastWord, int Rest, bool Bonus = false);
 
 public static class Rules
 {
@@ -66,7 +66,13 @@ public static class Rules
     }
 
     /// <summary>Every word in play, the bonus words too.</summary>
-    public static IEnumerable<string> InPlay(GameDoc g) => g.Boards.SelectMany(b => b.Bonus is { } x ? b.Words.Append(x) : b.Words).Distinct();
+    public static IEnumerable<string> InPlay(GameDoc g) => g.Boards.SelectMany(Fields).Distinct();
+
+    static IEnumerable<string> Fields(Board b) => b.Bonus is { } x ? b.Words.Append(x) : b.Words;
+
+    /// <summary>What settles a tie: the chances of the fields that had not fallen by then. As of a moment, so a prize once won stays won.</summary>
+    static int Rest(Board b, Dictionary<string, Hit> hits, int at) =>
+        Fields(b).Where(w => !hits.TryGetValue(w, out var h) || h.At > at).Sum(w => Words.Find(w)?.Chance ?? 0);
 
     static string Key(IEnumerable<string> words) => string.Join('|', words.Order(StringComparer.Ordinal));
 
@@ -116,28 +122,36 @@ public static class Rules
                 return (hits[last].At, last);
             }
             var line = Lines.Select(Done).Where(x => x is not null).OrderBy(x => x!.Value.At).FirstOrDefault();
-            var got = b.Words.Where(hits.ContainsKey).ToList();
-            return (Board: b, Line: line, Full: Done(Enumerable.Range(0, b.Words.Count)), Hits: got.Count,
-                Last: got.Count == 0 ? 0 : got.Max(w => hits[w].At),
-                BonusAt: b.Bonus is { } x && hits.TryGetValue(x, out var h) ? h.At : int.MaxValue);
+            var last = b.Words.Where(hits.ContainsKey).MaxBy(w => hits[w].At);
+            var lastAt = last is null ? -1 : hits[last].At;
+            var full = Done(Enumerable.Range(0, b.Words.Count));
+            var count = b.Words.Count(hits.ContainsKey);
+            var bonusAt = b.Bonus is { } x && hits.TryGetValue(x, out var h) ? h.At : int.MaxValue;
+            var rest = Rest(b, hits, int.MaxValue);
+            return (Board: b, Line: line, Full: full, Hits: count, Last: last, Left: rest, Bonus: bonusAt < int.MaxValue,
+                // The bonus word beats everything, the first to fall first. Then most words; then the one who got there first; then the rest.
+                Key: (bonusAt, -count, lastAt, -rest),
+                LineKey: line is { } l ? (l.At, -Rest(b, hits, l.At)) : Never,
+                FullKey: full is { } f ? (f.At, -Rest(b, hits, f.At)) : Never);
         }).ToList();
-        // The bonus word beats everything, the first to fall first. Then most words; with equally many, the one who got there first. So full boards come in the order they fell.
-        return [.. rows.Select(r => new Standing(r.Board.Id,
-                1 + rows.Count(o => o.BonusAt < r.BonusAt || (o.BonusAt == int.MaxValue && r.BonusAt == int.MaxValue && (o.Hits > r.Hits || (o.Hits == r.Hits && o.Last < r.Last)))), r.Hits, 0,
-                r.Line is { } l ? 1 + rows.Count(o => o.Line?.At < l.At) : null,
-                r.Full is { } f ? 1 + rows.Count(o => o.Full?.At < f.At) : null,
-                r.Line?.Word, r.Full?.Word, r.BonusAt < int.MaxValue))
+        return [.. rows.Select(r => new Standing(r.Board.Id, 1 + rows.Count(o => o.Key.CompareTo(r.Key) < 0), r.Hits, 0,
+                r.Line is null ? null : 1 + rows.Count(o => o.LineKey.CompareTo(r.LineKey) < 0),
+                r.Full is null ? null : 1 + rows.Count(o => o.FullKey.CompareTo(r.FullKey) < 0),
+                r.Line?.Word, r.Full?.Word, r.Last, r.Left, r.Bonus))
             .OrderBy(s => s.Rank)];
     }
+
+    static readonly (int, int) Never = (int.MaxValue, 0);
 
     static List<Standing> Points(List<Board> boards, Dictionary<string, Hit> hits, int? danmark)
     {
         var rows = boards.Select(b => (Board: b, Hits: b.Words.Count(hits.ContainsKey),
             Points: b.Words.Where(hits.ContainsKey).Sum(w => Words.Find(w)!.Points * (w == b.Joker ? 2 : 1)),
-            // Ties go to the closest guess; no guess is the worst guess, and before the text is out nobody knows.
+            // Ties go to the closest guess; no guess is the worst guess, and before the text is out nobody knows. Then the rest.
+            Left: Rest(b, hits, int.MaxValue),
             Off: danmark is { } d ? b.Danmark is { } guess ? Math.Abs(guess - d) : int.MaxValue : 0)).ToList();
         return [.. rows.Select(r => new Standing(r.Board.Id,
-                1 + rows.Count(o => o.Points > r.Points || (o.Points == r.Points && o.Off < r.Off)), r.Hits, r.Points, null, null, null, null))
+                1 + rows.Count(o => o.Points > r.Points || (o.Points == r.Points && (o.Off < r.Off || (o.Off == r.Off && o.Left > r.Left)))), r.Hits, r.Points, null, null, null, null, null, r.Left))
             .OrderBy(s => s.Rank)];
     }
 }

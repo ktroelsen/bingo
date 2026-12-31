@@ -3,7 +3,7 @@ using NytaarsBingo.Api.Storage;
 
 namespace NytaarsBingo.Api.Game;
 
-public record WordView(string Text, int Points, Hit? Hit);
+public record WordView(string Text, int Points, int Chance, Hit? Hit);
 public record SpeechView(int Year, string? Url, DateTimeOffset At, bool Rehearsal, int Danmark);
 public record StateView(int Version, DateTimeOffset StartsAt, bool Locked, List<Board> Boards, List<WordView> Words,
     List<Standing> Bingo, List<Standing> Points, SpeechView? Speech, DateTimeOffset? CheckedAt, string? CheckError);
@@ -22,7 +22,7 @@ public static class GameEndpoints
     {
         var hits = Rules.Hits(g);
         var words = Rules.InPlay(g).Select(Words.Find).OfType<Word>()
-            .Select(w => new WordView(w.Text, w.Points, hits.GetValueOrDefault(w.Text))).ToList();
+            .Select(w => new WordView(w.Text, w.Points, w.Chance, hits.GetValueOrDefault(w.Text))).ToList();
         return new(g.Version, sync.StartsAt, sync.Started, [.. g.Boards.OrderBy(b => b.Kind).ThenBy(b => b.No)], words,
             Rules.Table(g, Kind.Bingo, hits), Rules.Table(g, Kind.Points, hits),
             g.Speech is { } s ? new(s.Year, s.Url, s.At, s.Rehearsal, Rules.DanmarkCount(g)!.Value) : null, g.CheckedAt, g.CheckError);
