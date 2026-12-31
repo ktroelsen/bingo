@@ -3,7 +3,7 @@ import type { Board, Word } from './api';
 
 // Two boards on an A4 page, one on each half, with a dashed line to cut along.
 const W = 210, HALF = 148.5, M = 14;
-const RED = '#a3152f', GOLD = '#d99a12', INK = '#1c1917', MUTED = '#6b625a', LINE = '#b9afa4';
+const NIGHT = '#14213d', RED = '#d6334c', GOLD = '#e8b33a', WHITE = '#ffffff', INK = '#1c1917', MUTED = '#6b625a', LINE = '#b9afa4';
 
 export function boardsPdf(boards: Board[], words: Word[]) {
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -20,47 +20,84 @@ export function boardsPdf(boards: Board[], words: Word[]) {
 
 function draw(pdf: jsPDF, b: Board, points: Map<string, number>, y0: number) {
   const bingo = b.kind === 'Bingo';
-  pdf.setTextColor(RED).setFont('helvetica', 'bold').setFontSize(20).text(bingo ? 'Nytårsbingo' : 'Nytårspoint', M, y0 + 17);
-  pdf.setTextColor(MUTED).setFont('helvetica', 'normal').setFontSize(10).text('Kongens nytårstale 2026', M, y0 + 22.5);
-  pdf.setTextColor(INK).setFont('helvetica', 'bold').setFontSize(20).text(b.id, W - M, y0 + 17, { align: 'right' });
-  pdf.setFont('helvetica', 'normal').setFontSize(12);
-  if (b.name) pdf.text(b.name, W - M, y0 + 22.5, { align: 'right' });
-  else pdf.text('Navn: ______________________', W - M, y0 + 22.5, { align: 'right' });
+  sky(pdf, y0 + 7);
+  pdf.setTextColor(GOLD).setFont('times', 'bolditalic').setFontSize(30).text(bingo ? 'Nytårsbingo' : 'Nytårspoint', M + 7, y0 + 20.5);
+  pdf.setTextColor(WHITE).setFont('helvetica', 'normal').setFontSize(10.5).text('Kongens nytårstale 2026', M + 7.5, y0 + 27.5);
+  // The number, big enough to call across the table.
+  pdf.setFillColor(GOLD).roundedRect(W - M - 34, y0 + 11, 28, 18, 3, 3, 'F');
+  pdf.setTextColor(NIGHT).setFontSize(8.5).text('PLADE NR.', W - M - 20, y0 + 15.5, { align: 'center' });
+  pdf.setFont('helvetica', 'bold').setFontSize(27).text(b.id, W - M - 20, y0 + 26, { align: 'center' });
+  pdf.setTextColor(INK).setFont('helvetica', 'normal').setFontSize(12);
+  pdf.text(b.name ? `Navn: ${b.name}` : 'Navn: ______________________________', M, y0 + 40);
+  pdf.setTextColor(RED).setFont('times', 'bolditalic').setFontSize(14).text('Godt nytår!', W - M, y0 + 40, { align: 'right' });
 
-  const rows = bingo ? 3 : 4, top = y0 + 27, bottom = y0 + HALF - (bingo ? 17 : 20);
+  const rows = bingo ? 3 : 4, top = y0 + 43.5, bottom = y0 + HALF - (bingo ? 13 : 19);
   const w = (W - 2 * M) / 3, h = (bottom - top) / rows;
   const cells: (string | null)[] = bingo ? [...b.words.slice(0, 4), null, ...b.words.slice(4)] : b.words;
   cells.forEach((word, i) => {
     const x = M + (i % 3) * w, y = top + Math.floor(i / 3) * h;
-    pdf.setDrawColor(RED).setLineWidth(0.5).rect(x, y, w, h);
-    if (word === null) return crown(pdf, x + w / 2, y + h / 2, 0.42);
-    fit(pdf, word, x + w / 2, y + h / 2 - (bingo ? 0 : 2), w - 6);
+    pdf.setDrawColor(GOLD).setLineWidth(0.7);
+    if (word === null) {
+      pdf.setFillColor(NIGHT).roundedRect(x + 1, y + 1, w - 2, h - 2, 2.5, 2.5, 'FD');
+      for (const [dx, dy, r] of [[-22, -7, 1.6], [-17, 6, 1], [22, -6, 1.3], [18, 7, 1.6]]) star(pdf, x + w / 2 + dx, y + h / 2 + dy, r, dx < 0 ? WHITE : GOLD);
+      return crown(pdf, x + w / 2, y + h / 2, 0.42);
+    }
+    pdf.roundedRect(x + 1, y + 1, w - 2, h - 2, 2.5, 2.5, 'S');
+    fit(pdf, word, x + w / 2, y + h / 2 - (bingo ? 0 : 2), w - 8, bingo ? 17 : 11);
     if (!bingo) {
       const p = points.get(word)!;
       pdf.setTextColor(MUTED).setFont('helvetica', 'normal').setFontSize(10)
-        .text(word === b.joker ? `Joker: ${p * 2} point` : `${p} point`, x + w / 2, y + h - 3.5, { align: 'center' });
+        .text(word === b.joker ? `Joker: ${p * 2} point` : `${p} point`, x + w / 2, y + h - 4, { align: 'center' });
     }
   });
 
   pdf.setTextColor(INK).setFont('helvetica', 'normal').setFontSize(11);
   if (!bingo) {
-    pdf.text(`Joker (tæller dobbelt): ${b.joker ?? '____________________'}`, M, bottom + 7);
-    pdf.text(`Han siger Danmark/-s ${b.danmark ?? '_____'} gange`, W - M, bottom + 7, { align: 'right' });
+    pdf.text(`Joker (tæller dobbelt): ${b.joker ?? '____________________'}`, M, bottom + 5.5);
+    pdf.text(`Han siger Danmark/-s ${b.danmark ?? '_____'} gange`, W - M, bottom + 5.5, { align: 'right' });
   }
   pdf.setTextColor(MUTED).setFontSize(9)
     .text(bingo ? 'Kryds af, når ordet falder. En hel vandret række er første præmie, fuld plade er hovedpræmien. Kronen er gratis.'
-      : 'Kryds af, når ordet falder, og læg pointene sammen. Skriv joker og gæt, før talen begynder.', M, bottom + (bingo ? 6 : 13));
+      : 'Kryds af, når ordet falder, og læg pointene sammen. Skriv joker og gæt, før talen begynder.', M, bottom + (bingo ? 5 : 11));
 }
 
-/** As large as fits: long words get smaller, phrases may take two lines. */
-function fit(pdf: jsPDF, word: string, x: number, y: number, width: number) {
+/** The night sky across the top: fireworks and stars between the title and the number. */
+function sky(pdf: jsPDF, y: number) {
+  pdf.setFillColor(NIGHT).roundedRect(M, y, W - 2 * M, 26, 4, 4, 'F');
+  burst(pdf, 108, y + 11, 8.5, 16, GOLD);
+  burst(pdf, 128, y + 15.5, 6.5, 14, RED);
+  burst(pdf, 145, y + 9, 5.5, 12, WHITE);
+  for (const [x, dy, r] of [[93, 5, 1], [97, 20, 1.4], [118, 4.5, 0.8], [117, 22, 1], [137, 4, 1], [140, 21.5, 1.3], [152, 19, 0.8], [87, 13, 0.7], [18, 5, 0.8]])
+    star(pdf, x, y + dy, r, r > 1.2 ? GOLD : WHITE);
+}
+
+/** One firework: rays that alternate long and short, with a spark at the end. */
+function burst(pdf: jsPDF, x: number, y: number, r: number, rays: number, color: string) {
+  pdf.setDrawColor(color).setFillColor(color).setLineWidth(0.35);
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * 2 * Math.PI, end = i % 2 ? r * 0.68 : r;
+    pdf.line(x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.25, x + Math.cos(a) * end * 0.86, y + Math.sin(a) * end * 0.86);
+    pdf.circle(x + Math.cos(a) * end, y + Math.sin(a) * end, i % 2 ? 0.3 : 0.45, 'F');
+  }
+}
+
+function star(pdf: jsPDF, x: number, y: number, r: number, color: string) {
+  const p = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * 2 * Math.PI, d = i % 2 ? r * 0.32 : r;
+    return [x + Math.sin(a) * d, y - Math.cos(a) * d];
+  });
+  pdf.setFillColor(color).lines(p.slice(1).map(([a, b], i) => [a - p[i][0], b - p[i][1]]), p[0][0], p[0][1], [1, 1], 'F', true);
+}
+
+/** As large as fits: long words get smaller, phrases may take two lines from the size where the cell has room for them. */
+function fit(pdf: jsPDF, word: string, x: number, y: number, width: number, twoLinesFrom: number) {
   pdf.setTextColor(INK).setFont('helvetica', 'bold');
   for (let size = 17; ; size--) {
     pdf.setFontSize(size);
     const lines = pdf.splitTextToSize(word, width) as string[];
     // splitTextToSize breaks inside a word that is too wide; that is a reason to go smaller, not to break.
     const whole = lines.join(' ').replace(/\s+/g, ' ') === word;
-    if ((whole && lines.length <= 2) || size <= 8) {
+    if ((whole && lines.length <= (size <= twoLinesFrom ? 2 : 1)) || size <= 8) {
       const step = size * 0.42;
       lines.forEach((l, i) => pdf.text(l, x, y + size * 0.13 + (i - (lines.length - 1) / 2) * step, { align: 'center' }));
       return;

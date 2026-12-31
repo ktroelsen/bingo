@@ -1,3 +1,7 @@
+import type { Board } from './api';
+
+export const who = (b: Board) => b.name ? `${b.name} · ${b.id}` : `Plade ${b.id}`;
+
 /** "Kasper Thomsen" → "KT", "kt" → "KT". */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);

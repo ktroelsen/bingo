@@ -5,7 +5,7 @@ import type { Board, Kind, Standing, State } from '../api';
 import { useAuth } from '../auth';
 import { KindTabs, useKind } from '../components/KindTabs';
 import { PageHeader } from '../components/Layout';
-import { same, time } from '../format';
+import { same, time, who } from '../format';
 import { useGame } from '../state';
 
 export default function Home() {
@@ -52,8 +52,6 @@ export default function Home() {
     </>
   );
 }
-
-export const who = (b: Board) => b.name ? `${b.name} · ${b.id}` : `Plade ${b.id}`;
 
 function detail(b: Board, t: Standing, kind: Kind, s: State) {
   if (kind === 'Points') {

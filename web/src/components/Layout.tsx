@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { useStateCtx } from '../state';
 import Logo from './Logo';
 import SettingsMenu from './SettingsMenu';
+import Shout from './Shout';
 
 type Item = { to: string; label: string; icon: LucideIcon };
 const pages: Item[] = [
@@ -50,6 +51,8 @@ export default function Layout() {
           {state ? <Outlet /> : <p className="py-20 text-center text-muted">Henter spillet…</p>}
         </div>
       </main>
+
+      {state && <Shout state={state} />}
 
       <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
         {nav.map(({ to, label, icon: Icon }) => (
