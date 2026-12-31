@@ -44,8 +44,8 @@ export default function Home() {
           </ol>
           <p className="mt-3 text-sm text-muted">
             {kind === 'Bingo'
-              ? 'Bonusordet i midten vinder med det samme. Ellers vinder den første med fuld plade, hvor midten ikke tæller med. Er der ingen, vinder flest ord. Står det lige, vinder den med det laveste tal, der er krydset af.'
-              : 'Flest point vinder. Står det lige, afgør gættet på “Danmark/-s” det, når talens tekst er hentet. Er gættet også lige godt, vinder den med det laveste tal, der er krydset af.'}
+              ? 'Bonusordet i midten vinder med det samme. Ellers vinder den første med fuld plade, hvor midten ikke tæller med. Er der ingen, vinder flest ord. Står det lige, vinder den med det højeste tal, der er krydset af.'
+              : 'Flest point vinder. Står det lige, afgør gættet på “Danmark/-s” det, når talens tekst er hentet. Er gættet også lige godt, vinder den med det højeste tal, der er krydset af.'}
           </p>
         </>
       )}
@@ -56,12 +56,12 @@ export default function Home() {
 function detail(b: Board, t: Standing, kind: Kind, s: State) {
   if (kind === 'Points') {
     const guess = b.danmark === null ? 'intet gæt på Danmark' : `gæt på Danmark: ${b.danmark}`;
-    return `${t.hits}/12 ord, ${s.locked && b.joker ? `joker: ${b.joker}, ` : ''}${guess}, laveste tal ${t.low ?? '-'}`;
+    return `${t.hits}/12 ord, ${s.locked && b.joker ? `joker: ${b.joker}, ` : ''}${guess}, højeste tal ${t.high ?? '-'}`;
   }
-  if (t.bonus) return `Vundet på bonusordet “${b.bonus}”, laveste tal ${t.low ?? '-'}`;
-  if (t.fullRank) return `Fuld plade på “${t.fullWord}”, laveste tal ${t.low ?? '-'}`;
+  if (t.bonus) return `Vundet på bonusordet “${b.bonus}”, højeste tal ${t.high ?? '-'}`;
+  if (t.fullRank) return `Fuld plade på “${t.fullWord}”, højeste tal ${t.high ?? '-'}`;
   if (!t.lastWord) return 'Ingen ord endnu';
-  return `Laveste tal ${t.low}, ${t.lineRank ? `række på “${t.lineWord}”` : 'ingen række endnu'}`;
+  return `Højeste tal ${t.high}, ${t.lineRank ? `række på “${t.lineWord}”` : 'ingen række endnu'}`;
 }
 
 function Prizes({ rows, none }: { rows: { t: Standing; b: Board }[]; none: string }) {

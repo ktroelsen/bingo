@@ -67,47 +67,47 @@ public class RulesTests
     }
 
     [Fact]
-    public void The_bonus_word_wins_outright_and_the_lowest_number_settles_it_between_two()
+    public void The_bonus_word_wins_outright_and_the_highest_number_settles_it_between_two()
     {
         var g = new GameDoc
         {
             Boards = [Bingo("full", 0, 1, 2, 3, 4, 5, 6, 7), Bingo("later", 8), Bingo("sooner", 8)],
-            Speech = new() { Text = "Grønland Europa Verden Børn Unge Isabella Ukraine Australien Skibidi Dolly Parton" },
+            Speech = new() { Text = "Grønland Europa Verden Børn Unge Isabella Ukraine Australien Dolly Parton Skibidi" },
         };
-        (g.Boards[1].Bonus, g.Boards[2].Bonus) = ("Dolly Parton", "Skibidi");
+        (g.Boards[1].Bonus, g.Boards[2].Bonus) = ("Skibidi", "Dolly Parton");
         foreach (var b in g.Boards.Skip(1)) b.Words = ["Soldater", "NATO", "EU", "Mor", "Far", "Norge", "Jord/-en", "Skole/-r"];
         var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
-        // Dolly Parton is likelier than Skibidi, and that counts before who was first.
+        // Skibidi is wilder than Dolly Parton, and that counts before who was first.
         Assert.Equal([("later", 1), ("sooner", 2), ("full", 3)], t.Select(s => (s.Id, s.Rank)));
         Assert.Equal((true, false, 1), (t[0].Bonus, t[2].Bonus, t[2].FullRank));
     }
 
     [Fact]
-    public void Every_word_has_its_own_number_and_the_lowest_one_said_settles_a_tie()
+    public void Every_word_has_its_own_number_and_the_highest_one_said_settles_a_tie()
     {
         Assert.Equal(Enumerable.Range(1, 413), Words.All.Select(w => w.Chance));
         Assert.All(Words.All.Zip(Words.All.Skip(1)), p => Assert.True(p.First.Odds <= p.Second.Odds)); // 1 is the likeliest
         Board B(string id, params string[] said) => new() { Id = id, Kind = Kind.Bingo, Words = [.. said, "NATO", "EU", "Mor", "Far", "Norge", "Soldater"] };
         var g = new GameDoc
         {
-            Boards = [B("c", "Børn", "Isabella"), B("b", "Grønland", "Isabella"), B("a", "Grønland", "Børn"), B("none", "Kina", "Skibidi")],
+            Boards = [B("c", "Grønland", "Børn"), B("b", "Grønland", "Isabella"), B("a", "Børn", "Isabella"), B("none", "Kina", "Skibidi")],
             Speech = new() { Text = "Isabella Børn Grønland" },
         };
         var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
-        // The same lowest number: then the next lowest.
+        // The same highest number: then the next highest.
         Assert.Equal([("a", 1), ("b", 2), ("c", 3), ("none", 4)], t.Select(s => (s.Id, s.Rank)));
-        Assert.Equal([Words.Find("Grønland")!.Chance, Words.Find("Grønland")!.Chance, Words.Find("Børn")!.Chance, null], t.Select(s => s.Low));
+        Assert.Equal([Words.Find("Isabella")!.Chance, Words.Find("Isabella")!.Chance, Words.Find("Børn")!.Chance, null], t.Select(s => s.High));
     }
 
     [Fact]
-    public void The_first_full_board_wins_but_short_of_that_the_lowest_number_does()
+    public void The_first_full_board_wins_but_short_of_that_the_highest_number_does()
     {
         var g = new GameDoc
         {
             Boards = [Bingo("early", 0, 1, 2, 3, 4, 5, 6, 8), Bingo("late", 0, 1, 2, 3, 4, 5, 7, 8), Bingo("second", 0, 1, 2, 3, 4, 5, 6, 7), Bingo("first", 1, 2, 3, 4, 5, 6, 1, 1)],
-            Speech = new() { Text = "Kina Grønland Europa Verden Børn Unge Isabella Ukraine Australien" },
+            Speech = new() { Text = "Grønland Europa Verden Børn Unge Isabella Ukraine Australien" },
         };
-        g.Boards[0].Words[0] = "Kina"; // so "early" has not the lowest number, Grønland, and nor has "first"
+        // "late" has Australien, a higher number than Ukraine, which both "early" and "first" end on.
         Assert.Equal([("first", 1), ("second", 2), ("late", 3), ("early", 4)], Rules.Table(g, Kind.Bingo, Rules.Hits(g)).Select(s => (s.Id, s.Rank)));
     }
 

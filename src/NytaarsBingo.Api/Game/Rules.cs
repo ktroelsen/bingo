@@ -3,8 +3,8 @@ namespace NytaarsBingo.Api.Game;
 /// <summary>Where a word fell. At: its place in the speech (or in the order of the calls).</summary>
 public record Hit(int At, int Count, string? Quote);
 
-/// <summary>Rank 1 is best; equal boards share it. LastWord: the word that brought it to this many. Low: the lowest number that has fallen, null when none has. LineRank/FullRank: bingo only, null until reached.</summary>
-public record Standing(string Id, int Rank, int Hits, int Points, int? LineRank, int? FullRank, string? LineWord, string? FullWord, string? LastWord, int? Low, bool Bonus = false);
+/// <summary>Rank 1 is best; equal boards share it. LastWord: the word that brought it to this many. High: the highest number that has fallen, null when none has. LineRank/FullRank: bingo only, null until reached.</summary>
+public record Standing(string Id, int Rank, int Hits, int Points, int? LineRank, int? FullRank, string? LineWord, string? FullWord, string? LastWord, int? High, bool Bonus = false);
 
 public static class Rules
 {
@@ -70,14 +70,14 @@ public static class Rules
 
     static IEnumerable<string> Fields(Board b) => b.Bonus is { } x ? b.Words.Append(x) : b.Words;
 
-    /// <summary>What settles a tie: the lowest number among the fields that had fallen by then, the middle too; if two share it, the next lowest, and so on.
-    /// As of a moment, so a prize once won stays won. Written with three digits each, so the texts sort like the numbers.</summary>
-    static string Low(Board b, Dictionary<string, Hit> hits, int at) => string.Concat(Said(b, hits, at).Select(n => n.ToString("000")));
+    /// <summary>What settles a tie: the highest number among the fields that had fallen by then, the middle too; if two share it, the next highest, and so on.
+    /// As of a moment, so a prize once won stays won. Counted down from 999 with three digits each, so the best text sorts first.</summary>
+    static string High(Board b, Dictionary<string, Hit> hits, int at) => string.Concat(Said(b, hits, at).Select(n => (999 - n).ToString("000")));
 
     static IEnumerable<int> Said(Board b, Dictionary<string, Hit> hits, int at) =>
-        Fields(b).Where(w => hits.TryGetValue(w, out var h) && h.At <= at).Select(w => Words.Find(w)?.Chance ?? 999).Order();
+        Fields(b).Where(w => hits.TryGetValue(w, out var h) && h.At <= at).Select(w => Words.Find(w)?.Chance ?? 0).OrderDescending();
 
-    static int? Lowest(Board b, Dictionary<string, Hit> hits) => Said(b, hits, int.MaxValue).Cast<int?>().FirstOrDefault();
+    static int? Highest(Board b, Dictionary<string, Hit> hits) => Said(b, hits, int.MaxValue).Cast<int?>().FirstOrDefault();
 
     static string Key(IEnumerable<string> words) => string.Join('|', words.Order(StringComparer.Ordinal));
 
@@ -132,18 +132,18 @@ public static class Rules
             var full = Done(Enumerable.Range(0, b.Words.Count));
             var count = b.Words.Count(hits.ContainsKey);
             var bonusAt = b.Bonus is { } x && hits.TryGetValue(x, out var h) ? h.At : int.MaxValue;
-            var low = Low(b, hits, int.MaxValue);
-            return (Board: b, Line: line, Full: full, Hits: count, Last: last, Low: low, Bonus: bonusAt < int.MaxValue,
-                // The bonus word beats everything, then the first full board, then most words. The lowest number said settles
+            var high = High(b, hits, int.MaxValue);
+            return (Board: b, Line: line, Full: full, Hits: count, Last: last, High: high, Bonus: bonusAt < int.MaxValue,
+                // The bonus word beats everything, then the first full board, then most words. The highest number said settles
                 // a tie; who got there first counts only for a full board, or when even that is equal.
-                Key: (bonusAt < int.MaxValue ? (0, 0) : (1, full?.At ?? int.MaxValue), -count, low, lastAt),
-                LineKey: line is { } l ? (l.At, Low(b, hits, l.At)) : Never,
-                FullKey: full is { } f ? (f.At, Low(b, hits, f.At)) : Never);
+                Key: (bonusAt < int.MaxValue ? (0, 0) : (1, full?.At ?? int.MaxValue), -count, high, lastAt),
+                LineKey: line is { } l ? (l.At, High(b, hits, l.At)) : Never,
+                FullKey: full is { } f ? (f.At, High(b, hits, f.At)) : Never);
         }).ToList();
         return [.. rows.Select(r => new Standing(r.Board.Id, 1 + rows.Count(o => o.Key.CompareTo(r.Key) < 0), r.Hits, 0,
                 r.Line is null ? null : 1 + rows.Count(o => o.LineKey.CompareTo(r.LineKey) < 0),
                 r.Full is null ? null : 1 + rows.Count(o => o.FullKey.CompareTo(r.FullKey) < 0),
-                r.Line?.Word, r.Full?.Word, r.Last, Lowest(r.Board, hits), r.Bonus))
+                r.Line?.Word, r.Full?.Word, r.Last, Highest(r.Board, hits), r.Bonus))
             .OrderBy(s => s.Rank)];
     }
 
@@ -153,11 +153,11 @@ public static class Rules
     {
         var rows = boards.Select(b => (Board: b, Hits: b.Words.Count(hits.ContainsKey),
             Points: b.Words.Where(hits.ContainsKey).Sum(w => Words.Find(w)!.Points * (w == b.Joker ? 2 : 1)),
-            // Ties go to the closest guess; no guess is the worst guess, and before the text is out nobody knows. Then the lowest number said.
-            Low: Low(b, hits, int.MaxValue),
+            // Ties go to the closest guess; no guess is the worst guess, and before the text is out nobody knows. Then the highest number said.
+            High: High(b, hits, int.MaxValue),
             Off: danmark is { } d ? b.Danmark is { } guess ? Math.Abs(guess - d) : int.MaxValue : 0)).ToList();
         return [.. rows.Select(r => new Standing(r.Board.Id,
-                1 + rows.Count(o => o.Points > r.Points || (o.Points == r.Points && (o.Off < r.Off || (o.Off == r.Off && string.CompareOrdinal(o.Low, r.Low) < 0)))), r.Hits, r.Points, null, null, null, null, null, Lowest(r.Board, hits)))
+                1 + rows.Count(o => o.Points > r.Points || (o.Points == r.Points && (o.Off < r.Off || (o.Off == r.Off && string.CompareOrdinal(o.High, r.High) < 0)))), r.Hits, r.Points, null, null, null, null, null, Highest(r.Board, hits)))
             .OrderBy(s => s.Rank)];
     }
 }

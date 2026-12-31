@@ -54,8 +54,8 @@ export type Word = { text: string; points: number; /** 1 (likeliest) to the numb
 export type Standing = {
   id: string; rank: number; hits: number; points: number;
   lineRank: number | null; fullRank: number | null; lineWord: string | null; fullWord: string | null;
-  /** The word that brought it to this many, and the lowest number that has fallen (settles ties). */
-  lastWord: string | null; low: number | null;
+  /** The word that brought it to this many, and the highest number that has fallen (settles ties). */
+  lastWord: string | null; high: number | null;
   /** The bonus word fell: the board has won. */
   bonus: boolean;
 };
