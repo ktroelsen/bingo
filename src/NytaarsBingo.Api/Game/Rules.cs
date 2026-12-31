@@ -129,8 +129,9 @@ public static class Rules
             var bonusAt = b.Bonus is { } x && hits.TryGetValue(x, out var h) ? h.At : int.MaxValue;
             var rest = Rest(b, hits, int.MaxValue);
             return (Board: b, Line: line, Full: full, Hits: count, Last: last, Left: rest, Bonus: bonusAt < int.MaxValue,
-                // The bonus word beats everything, the first to fall first. Then most words; then the one who got there first; then the rest.
-                Key: (bonusAt, -count, lastAt, -rest),
+                // The bonus word beats everything, then most words, then the rest: all can be read off the paper without
+                // keeping track of the order. Who got there first only settles what is still equal.
+                Key: (bonusAt < int.MaxValue ? 0 : 1, -count, -rest, lastAt),
                 LineKey: line is { } l ? (l.At, -Rest(b, hits, l.At)) : Never,
                 FullKey: full is { } f ? (f.At, -Rest(b, hits, f.At)) : Never);
         }).ToList();

@@ -50,7 +50,7 @@ public class RulesTests
     static Board Bingo(string id, params int[] words) => new() { Id = id, Kind = Kind.Bingo, Words = [.. words.Select(i => W[i])] };
 
     [Fact]
-    public void Full_boards_come_in_the_order_they_fell_and_share_when_the_same_word_settles_it()
+    public void Equal_boards_come_in_the_order_they_fell_and_share_when_the_same_word_settles_it()
     {
         var g = new GameDoc
         {
@@ -67,7 +67,7 @@ public class RulesTests
     }
 
     [Fact]
-    public void The_bonus_word_wins_outright_and_the_first_to_fall_wins_first()
+    public void The_bonus_word_wins_outright_and_the_rest_settles_it_between_two()
     {
         var g = new GameDoc
         {
@@ -76,8 +76,10 @@ public class RulesTests
         };
         (g.Boards[1].Bonus, g.Boards[2].Bonus) = ("Dolly Parton", "Skibidi");
         foreach (var b in g.Boards.Skip(1)) b.Words = ["Soldater", "NATO", "EU", "Mor", "Far", "Norge", "Jord/-en", "Skole/-r"];
+        g.Boards[2].Words[0] = "Zelenskyj";
         var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
-        Assert.Equal(["sooner", "later", "full"], t.Select(s => s.Id));
+        // "sooner" misses a less likely word than "later" does, and that counts before who was first.
+        Assert.Equal([("later", 1), ("sooner", 2), ("full", 3)], t.Select(s => (s.Id, s.Rank)));
         Assert.Equal((true, false, 1), (t[0].Bonus, t[2].Bonus, t[2].FullRank));
     }
 
@@ -96,6 +98,18 @@ public class RulesTests
         Assert.Equal([("full2", 1), ("full", 2), ("near", 3), ("wild", 4)], t.Select(s => (s.Id, s.Rank)));
         Assert.Equal(("Ukraine", Words.Find("Australien")!.Chance), (t[2].LastWord, t[2].Rest));
         Assert.Equal((1, 2), (t[0].FullRank, t[1].FullRank));
+    }
+
+    [Fact]
+    public void The_rest_counts_before_who_got_there_first()
+    {
+        var g = new GameDoc
+        {
+            Boards = [Bingo("early", 0, 1, 2, 3, 4, 5, 6, 8), Bingo("late", 0, 1, 2, 3, 4, 5, 7, 6)],
+            Speech = new() { Text = "Grønland Europa Verden Børn Unge Isabella Ukraine Australien" },
+        };
+        g.Boards[1].Words[7] = "Politi/-et"; // likelier than Soldater, which "early" misses
+        Assert.Equal([("late", 1), ("early", 2)], Rules.Table(g, Kind.Bingo, Rules.Hits(g)).Select(s => (s.Id, s.Rank)));
     }
 
     [Fact]
