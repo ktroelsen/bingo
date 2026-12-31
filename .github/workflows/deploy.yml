@@ -23,7 +23,7 @@ jobs:
     env:
       # Sitet, der overskrives – og serveren, msdeploy forbinder til (sitets navn peger på dens server).
       # Står her og ikke i en secret, så det altid kan læses, hvor nytaarsbingo deployes hen. Kun login er secret.
-      SITE: nytaarsbingo.kaspert.dk
+      SITE: bingo.kaspert.dk
 
     steps:
       - name: Checkout

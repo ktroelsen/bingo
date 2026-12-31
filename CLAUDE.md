@@ -10,5 +10,5 @@
 - Commit aldrig en hel tale; testene bruger en opdigtet side.
 - Typerne i `web/src/api.ts` er en håndskrevet spejling af modellerne i `Game/`.
 - Farver er tokens i `web/src/index.css`. Bump `CACHE` i `web/public/sw.js`, når shell-filerne ændres.
-- Hosting: Simply (IIS, self-contained win-x86) på nytaarsbingo.kaspert.dk med Web Deploy – se `docs/simply-deploy.md`. Sync sletter alt på sitet undtagen `App_Data`, `logs` og `.well-known`. Ret aldrig `SITE`, uden at brugeren bekræfter det, og brug aldrig FTP.
+- Hosting: Simply (IIS, self-contained win-x86) på bingo.kaspert.dk med Web Deploy – se `docs/simply-deploy.md`. Sync sletter alt på sitet undtagen `App_Data`, `logs` og `.well-known`. Ret aldrig `SITE`, uden at brugeren bekræfter det, og brug aldrig FTP.
 - Hemmeligheder kommer fra GitHub Secrets (environment `Production`). Aldrig koder, nøgler eller private navne i repoet.

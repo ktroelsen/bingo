@@ -1,4 +1,4 @@
-# Deploy til Simply (nytaarsbingo.kaspert.dk)
+# Deploy til Simply (bingo.kaspert.dk)
 
 Push til `main` → CI → grøn → `deploy.yml` bygger og synkroniserer med Web Deploy. **Sync sletter alt på sitet, der ikke er i build'et**, undtagen `App_Data`, `logs` og `.well-known`. Sitet skal derfor være appens eget website med egen mappe.
 
@@ -12,7 +12,7 @@ Push til `main` → CI → grøn → `deploy.yml` bygger og synkroniserer med We
 ## Røgtest
 
 ```bash
-curl -A "Mozilla/5.0" https://nytaarsbingo.kaspert.dk/api/health
+curl -A "Mozilla/5.0" https://bingo.kaspert.dk/api/health
 ```
 
 Kør derefter en generalprøve under Admin: den viser også, om serveren må hente fra kongehuset.dk.
