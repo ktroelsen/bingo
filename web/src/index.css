@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+/* Semantic colour tokens (royal red and gold). Dark mode swaps their values (below), so
+   components only use bg-ink / bg-surface / bg-soft / text-fg / text-muted / border-line / accent / live / chip-*.
+   accent is readable as text and as a fill (with on-accent text) in both themes. */
+@theme {
+  --font-sans: 'Bricolage Grotesque', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-ink: #f7f5f2;
+  --color-surface: #ffffff;
+  --color-soft: #f0ece7;
+  --color-line: #e3ddd5;
+  --color-fg: #1c1917;
+  --color-muted: #6b625a;
+  --color-accent: #a3152f;
+  --color-accent-strong: #7f0f24;
+  --color-on-accent: #ffffff;
+  --color-live: #dc2626;
+  --color-danger: #b91c1c;
+  --color-gold: #d99a12;
+  --color-silver: #8a94a6;
+  --color-bronze: #b8703a;
+  --color-chip-orange: #ffe7dc;
+  --color-chip-green: #e3efe2;
+  --color-chip-yellow: #fff1c9;
+  --color-chip-blue: #e1effc;
+  --color-chip-red: #fbe1e1;
+
+  --shadow-card: 0 2px 10px rgb(28 25 23 / 0.07);
+}
+
+/* Dark: by the phone's setting ("Automatisk"), or chosen in the app (data-theme on <html>). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-ink: #141210;
+    --color-surface: #1f1c19;
+    --color-soft: #2a2622;
+    --color-line: #38322c;
+    --color-fg: #f5f1ec;
+    --color-muted: #ada398;
+    --color-accent: #ff9aa8;
+    --color-accent-strong: #ffc0c8;
+    --color-on-accent: #1c1917;
+    --color-live: #f87171;
+    --color-danger: #f87171;
+    --color-gold: #f2b544;
+    --color-chip-orange: #4a2a1f;
+    --color-chip-green: #23402b;
+    --color-chip-yellow: #463b1a;
+    --color-chip-blue: #1c2c4f;
+    --color-chip-red: #4a1c1c;
+    --shadow-card: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #141210;
+  --color-surface: #1f1c19;
+  --color-soft: #2a2622;
+  --color-line: #38322c;
+  --color-fg: #f5f1ec;
+  --color-muted: #ada398;
+  --color-accent: #ff9aa8;
+  --color-accent-strong: #ffc0c8;
+  --color-on-accent: #1c1917;
+  --color-live: #f87171;
+  --color-danger: #f87171;
+  --color-gold: #f2b544;
+  --color-chip-orange: #4a2a1f;
+  --color-chip-green: #23402b;
+  --color-chip-yellow: #463b1a;
+  --color-chip-blue: #1c2c4f;
+  --color-chip-red: #4a1c1c;
+  --shadow-card: none;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-ink font-sans text-fg antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Quick taps must never become a double-tap zoom. */
+button, a, label, input, select, textarea {
+  touch-action: manipulation;
+}
+
+/* Form fields and buttons share one look (utilities, so they can be combined with others). */
+@utility field {
+  @apply w-full rounded-2xl border border-line bg-surface px-4 py-3 outline-none focus:border-accent;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-semibold transition disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-accent text-on-accent hover:bg-accent-strong;
+}
+@utility btn-quiet {
+  @apply btn bg-soft text-fg hover:bg-line;
+}
+@utility card {
+  @apply rounded-2xl bg-surface shadow-card;
+}
+
+/* Table numbers line up. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@utility live-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}

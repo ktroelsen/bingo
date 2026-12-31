@@ -1,0 +1,116 @@
+name: Deploy to Simply
+
+on:
+  # Hæng af CI: deploy kører først når CI er grøn på main (ikke parallelt med CI).
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:          # tillader manuel kørsel fra GitHub UI
+
+# Kun én deploy ad gangen, så to samtidige pushes ikke slås om IIS-sitet.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Deploy kun når den udløsende CI-kørsel lykkedes (workflow_dispatch har ingen
+    # workflow_run-kontekst, så den lukkes også igennem).
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: windows-latest
+    environment: Production     # binder til GitHub Environment "Production" (secrets ligger der)
+    env:
+      # Sitet, der overskrives – og serveren, msdeploy forbinder til (sitets navn peger på dens server).
+      # Står her og ikke i en secret, så det altid kan læses, hvor nytaarsbingo deployes hen. Kun login er secret.
+      SITE: nytaarsbingo.kaspert.dk
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Deploy præcis den commit CI validerede (ikke bare tip of main).
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Byg SPA'en og læg den i API'ets wwwroot, så den ene .NET-app serverer både
+      # frontend og API under samme origin.
+      - name: Build frontend into wwwroot
+        shell: pwsh
+        run: |
+          npm ci --prefix web
+          npm run build --prefix web
+          Remove-Item -Recurse -Force src/NytaarsBingo.Api/wwwroot -ErrorAction SilentlyContinue
+          Copy-Item -Recurse web/dist src/NytaarsBingo.Api/wwwroot
+
+      # Self-contained win-x86: Simply har ikke .NET 10-runtime, og app poolen kører 32-bit
+      # (se docs/simply-deploy.md). Commit-SHA'en vises som version i /api/health.
+      - name: Publish backend (self-contained)
+        run: dotnet publish src/NytaarsBingo.Api/NytaarsBingo.Api.csproj -c Release -r win-x86 --self-contained -o publish -p:SourceRevisionId=${{ github.sha }}
+
+      # Hemmeligheder lægges i appsettings.Production.json fra GitHub Secrets, så de
+      # aldrig står i repoet. Uden ADMIN_CODE kan ingen lave plader eller krydse ord af (503).
+      - name: Configure production secrets
+        shell: pwsh
+        env:
+          ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
+        run: |
+          if (-not $env:ADMIN_CODE) {
+            Write-Warning "ADMIN_CODE secret not set; nobody can be admin in production."
+          }
+          @{
+            Admin = @{ Code = $env:ADMIN_CODE }
+          } | ConvertTo-Json -Depth 5 | Set-Content publish/appsettings.Production.json -Encoding utf8
+
+      # Synkronisér publish/ til IIS-sitets rod via Web Deploy. AppOffline stopper appen så
+      # de låste exe/dll'er kan udskiftes; App_Data (spillet og nøgler) skippes, så data
+      # overlever redeploys. logs/ (ANCM stdout-logs ved fejlfinding) skippes også: en låst
+      # logfil fik ellers hele synkroniseringen til at fejle (erfaring fra stamtrae). .well-known/
+      # er Simplys/Let's Encrypts mappe til SSL-fornyelse; den første deploy slettede den.
+      - name: Deploy to Simply via Web Deploy
+        shell: pwsh
+        env:
+          WEBDEPLOY_USERNAME: ${{ secrets.SIMPLY_WEBDEPLOY_USERNAME }}
+          WEBDEPLOY_PASSWORD: ${{ secrets.SIMPLY_WEBDEPLOY_PASSWORD }}
+        run: |
+          $msdeploy = "${env:ProgramFiles}\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          if (-not (Test-Path $msdeploy)) {
+            $msdeploy = "${env:ProgramFiles(x86)}\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          }
+          if (-not (Test-Path $msdeploy)) {
+            Write-Error "msdeploy.exe not found on the runner"
+            exit 1
+          }
+
+          # Byg hvert argument som én samlet streng (PowerShells komma-split
+          # kolliderer ellers med msdeploys komma-separerede provider-settings).
+          $source = "-source:contentPath=$PWD\publish"
+          $dest = "-dest:contentPath=$($env:SITE),computerName=https://$($env:SITE):8172/msdeploy.axd?site=$($env:SITE),userName=$($env:WEBDEPLOY_USERNAME),password=$($env:WEBDEPLOY_PASSWORD),authType=Basic"
+
+          $skipDir = '-skip:objectName=dirPath,absolutePath=.*(App_Data|\\logs|\\\.well-known).*'
+          $skipFile = '-skip:objectName=filePath,absolutePath=.*(App_Data|\\logs\\|\\\.well-known\\).*'
+
+          & $msdeploy `
+            -verb:sync `
+            $source `
+            $dest `
+            -allowUntrusted `
+            -enableRule:AppOffline `
+            $skipDir `
+            $skipFile
+
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "msdeploy failed with exit code $LASTEXITCODE"
+            exit $LASTEXITCODE
+          }

@@ -1,0 +1,9 @@
+# Nytårsbingo
+
+Bingo og pointspil til kongens nytårstale 2026. .NET 10 + React, uden database.
+
+- **Bingo:** 3×3 felter med en gratis krone i midten. Flest ord vinder; ved lige mange er den foran, der først fik sit sidste ord.
+- **Pointspil:** 12 ord med point efter, hvor usandsynlige de er, en joker, der tæller dobbelt, og et gæt på “Danmark/-s”.
+- Plader hentes som PDF, to på hvert A4-ark. Admin trykker på ordene under talen, og bagefter afgør teksten fra [kongehuset.dk](https://www.kongehuset.dk/monarkiet-i-danmark/nytaarstaler/) det endelige resultat.
+
+Udvikling: [CLAUDE.md](CLAUDE.md). Deploy: [docs/simply-deploy.md](docs/simply-deploy.md). Lavet for sjov, uden forbindelse til Kongehuset.
