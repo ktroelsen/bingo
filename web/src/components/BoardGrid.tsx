@@ -9,7 +9,16 @@ export default function BoardGrid({ board, state }: { board: Board; state: State
   return (
     <ul className="grid grid-cols-3 gap-2">
       {cells.map((word) => {
-        if (word === null) return <li key="crown" aria-label="Gratis felt" className="grid min-h-20 place-items-center rounded-xl bg-accent text-on-accent"><Crown className="h-10 w-10" /></li>;
+        if (word === null) {
+          const won = !!board.bonus && !!info.get(board.bonus)?.hit;
+          return (
+            <li key="bonus" className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-center ${won ? 'bg-gold text-[#1c1917]' : 'bg-accent text-on-accent'}`}>
+              <Crown className="h-6 w-6" />
+              {board.bonus && <span lang="da" className="max-w-full text-sm leading-tight font-bold break-words hyphens-auto">{board.bonus}</span>}
+              {board.bonus && <span className="text-xs">{won ? 'Vundet!' : 'Bonusord'}</span>}
+            </li>
+          );
+        }
         const w = info.get(word);
         const hit = !!w?.hit;
         const joker = board.joker === word;

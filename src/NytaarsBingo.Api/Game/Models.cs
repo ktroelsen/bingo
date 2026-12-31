@@ -23,6 +23,8 @@ public class Board
     public int No { get; set; }
     public string? Name { get; set; }
     public List<string> Words { get; set; } = [];
+    /// <summary>Bingo only: the wild word in the middle. Said, it wins outright; it is never needed for a row or a full board.</summary>
+    public string? Bonus { get; set; }
     /// <summary>Points only: the word that counts double.</summary>
     public string? Joker { get; set; }
     /// <summary>Points only, settles ties: how many times he says Danmark/-s.</summary>

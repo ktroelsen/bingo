@@ -13,6 +13,8 @@ public class Sync(IHttpClientFactory http, JsonDoc<GameDoc> doc, IConfiguration 
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
+        // Never once he has started: the boards on the table are what counts then.
+        if (!Started) await doc.UpdateAsync(g => { if (Rules.AddMissingBonus(g, Random.Shared)) g.Version++; return 0; }, ct);
         if (!config.GetValue("Sync:Background", true)) return;
         while (!ct.IsCancellationRequested)
         {

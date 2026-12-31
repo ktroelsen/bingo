@@ -67,6 +67,34 @@ public class RulesTests
     }
 
     [Fact]
+    public void The_bonus_word_wins_outright_and_the_first_to_fall_wins_first()
+    {
+        var g = new GameDoc
+        {
+            Boards = [Bingo("full", 0, 1, 2, 3, 4, 5, 6, 7), Bingo("later", 8), Bingo("sooner", 8)],
+            Speech = new() { Text = "Grønland Europa Verden Børn Unge Isabella Ukraine Australien Skibidi Dolly Parton" },
+        };
+        (g.Boards[1].Bonus, g.Boards[2].Bonus) = ("Dolly Parton", "Skibidi");
+        foreach (var b in g.Boards.Skip(1)) b.Words = ["Soldater", "NATO", "EU", "Mor", "Far", "Norge", "Jord/-en", "Skole/-r"];
+        var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
+        Assert.Equal(["sooner", "later", "full"], t.Select(s => s.Id));
+        Assert.Equal((true, false, 1), (t[0].Bonus, t[2].Bonus, t[2].FullRank));
+    }
+
+    [Fact]
+    public void Old_boards_get_a_wild_bonus_word_and_keep_the_rest()
+    {
+        var g = new GameDoc { Boards = [.. Enumerable.Range(0, 14).Select(i => Bingo($"B{i}", 0, 1, 2, 3, 4, 5, 6, 7)), new Board { Id = "P1", Kind = Kind.Points }] };
+        Assert.True(Rules.AddMissingBonus(g, new Random(1)));
+        Assert.False(Rules.AddMissingBonus(g, new Random(2)));
+        var bonus = g.Boards.Take(14).Select(b => b.Bonus!).ToList();
+        Assert.Equal(14, bonus.Distinct().Count());
+        Assert.All(bonus, x => Assert.True(Words.Find(x)!.Odds >= 25));
+        Assert.Null(g.Boards[14].Bonus);
+        Assert.Equal(W[..8], g.Boards[0].Words);
+    }
+
+    [Fact]
     public void The_joker_counts_double_and_the_danmark_guess_settles_ties()
     {
         Board P(string id, string? joker, int? guess) => new() { Id = id, Kind = Kind.Points, Words = ["Kærlighed", "Hygge/-r", "Grønland"], Joker = joker, Danmark = guess };

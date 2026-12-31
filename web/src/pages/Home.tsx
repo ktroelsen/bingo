@@ -44,7 +44,7 @@ export default function Home() {
           </ol>
           <p className="mt-3 text-sm text-muted">
             {kind === 'Bingo'
-              ? 'Flest ord vinder. Står det lige, er den foran, der først fik sit sidste ord. Falder det på samme ord, deler I pladsen.'
+              ? 'Falder bonusordet i midten, vinder pladen med det samme. Ellers vinder flest ord. Står det lige, er den foran, der først fik sit sidste ord. Falder det på samme ord, deler I pladsen.'
               : 'Flest point vinder. Står det lige, afgør gættet på “Danmark/-s” det, når talens tekst er hentet.'}
           </p>
         </>
@@ -58,16 +58,18 @@ function detail(b: Board, t: Standing, kind: Kind, s: State) {
     const guess = b.danmark === null ? 'intet gæt på Danmark' : `gæt på Danmark: ${b.danmark}`;
     return `${t.hits}/12 ord, ${s.locked && b.joker ? `joker: ${b.joker}, ` : ''}${guess}`;
   }
+  if (t.bonus) return `Vundet på bonusordet “${b.bonus}”`;
   if (t.fullRank) return `Fuld plade på “${t.fullWord}”`;
   return t.lineRank ? `Række på “${t.lineWord}”` : 'Ingen række endnu';
 }
 
 function Prizes({ rows, none }: { rows: { t: Standing; b: Board }[]; none: string }) {
   const names = (first: (t: Standing) => boolean) => rows.filter(({ t }) => first(t)).map(({ b }) => who(b)).join(', ');
+  const bonus = names((t) => t.bonus);
   const line = names((t) => t.lineRank === 1), full = names((t) => t.fullRank === 1);
   return (
     <dl className="mb-4 grid gap-3 sm:grid-cols-2">
-      {[['Første række', line], ['Første fulde plade', full]].map(([label, value]) => (
+      {[...(bonus ? [['Vundet på bonusord', bonus]] : []), ['Første række', line], ['Første fulde plade', full]].map(([label, value]) => (
         <div key={label} className="card p-4">
           <dt className="flex items-center gap-2 text-sm text-muted"><CrownIcon className="h-4 w-4 text-gold" /> {label}</dt>
           <dd className="mt-1 font-bold break-words">{value || none}</dd>

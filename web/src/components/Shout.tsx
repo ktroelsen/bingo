@@ -4,16 +4,20 @@ import { Link } from 'react-router';
 import type { State } from '../api';
 import { who } from '../format';
 
-type News = { id: string; name: string; full: boolean; word: string };
+type News = { id: string; name: string; kind: 'bonus' | 'full' | 'line'; word: string };
 
-/** The boards that got a row or a full board between two states. */
+const ORDER = ['bonus', 'full', 'line'];
+const TITLE = { bonus: 'BONUSORD! Vinder', full: 'BINGO! Fuld plade', line: 'Række' };
+
+/** The boards that got a row, a full board or their bonus word between two states. */
 export function bingos(before: State, after: State): News[] {
   const old = new Map(before.bingo.map((t) => [t.id, t]));
   return after.bingo.flatMap((t): News[] => {
     const o = old.get(t.id), b = after.boards.find((x) => x.id === t.id);
     if (!o || !b) return [];
-    if (t.fullRank && !o.fullRank) return [{ id: t.id, name: who(b), full: true, word: t.fullWord! }];
-    if (t.lineRank && !o.lineRank) return [{ id: t.id, name: who(b), full: false, word: t.lineWord! }];
+    if (t.bonus && !o.bonus) return [{ id: t.id, name: who(b), kind: 'bonus', word: b.bonus! }];
+    if (t.fullRank && !o.fullRank) return [{ id: t.id, name: who(b), kind: 'full', word: t.fullWord! }];
+    if (t.lineRank && !o.lineRank) return [{ id: t.id, name: who(b), kind: 'line', word: t.lineWord! }];
     return [];
   });
 }
@@ -26,7 +30,7 @@ export default function Shout({ state }: { state: State }) {
     const found = state.speech ? [] : bingos(last.current, state); // the text settles everything at once: see the standings
     last.current = state;
     if (state.speech) setNews([]);
-    else if (found.length) setNews(found.sort((a, b) => Number(b.full) - Number(a.full)));
+    else if (found.length) setNews(found.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)));
   }, [state]);
   useEffect(() => {
     if (!news.length) return;
@@ -39,7 +43,7 @@ export default function Shout({ state }: { state: State }) {
       <PartyPopper className="mt-0.5 h-6 w-6 shrink-0" />
       <ul className="min-w-0 flex-1 space-y-1">
         {news.slice(0, 4).map((n) => (
-          <li key={n.id}><Link to={`/plade/${n.id}`} className="block"><span className="font-bold">{n.full ? 'BINGO! Fuld plade' : 'Række'}: {n.name}</span> <span className="text-sm">på “{n.word}”</span></Link></li>
+          <li key={n.id}><Link to={`/plade/${n.id}`} className="block"><span className="font-bold">{TITLE[n.kind]}: {n.name}</span> <span className="text-sm">på “{n.word}”</span></Link></li>
         ))}
         {news.length > 4 && <li className="text-sm">og {news.length - 4} plader mere</li>}
       </ul>

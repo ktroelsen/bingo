@@ -39,8 +39,12 @@ function draw(pdf: jsPDF, b: Board, points: Map<string, number>, y0: number) {
     pdf.setDrawColor(GOLD).setLineWidth(0.7);
     if (word === null) {
       pdf.setFillColor(NIGHT).roundedRect(x + 1, y + 1, w - 2, h - 2, 2.5, 2.5, 'FD');
-      for (const [dx, dy, r] of [[-22, -7, 1.6], [-17, 6, 1], [22, -6, 1.3], [18, 7, 1.6]]) star(pdf, x + w / 2 + dx, y + h / 2 + dy, r, dx < 0 ? WHITE : GOLD);
-      return crown(pdf, x + w / 2, y + h / 2, 0.42);
+      for (const [dx, dy, r] of [[-22, -7, 1.6], [-14, -9.5, 0.9], [22, -6.5, 1.3], [15, -9.5, 1.1]]) star(pdf, x + w / 2 + dx, y + h / 2 + dy, r, dx < 0 ? WHITE : GOLD);
+      if (!b.bonus) return crown(pdf, x + w / 2, y + h / 2, 0.42);
+      crown(pdf, x + w / 2, y + 8, 0.2);
+      fit(pdf, b.bonus, x + w / 2, y + h / 2 + 2, w - 10, 13, GOLD);
+      pdf.setTextColor(WHITE).setFont('helvetica', 'normal').setFontSize(8.5).text('BONUSORD: sagt = vundet', x + w / 2, y + h - 4.5, { align: 'center' });
+      return;
     }
     pdf.roundedRect(x + 1, y + 1, w - 2, h - 2, 2.5, 2.5, 'S');
     fit(pdf, word, x + w / 2, y + h / 2 - (bingo ? 0 : 2), w - 8, bingo ? 17 : 11);
@@ -57,7 +61,7 @@ function draw(pdf: jsPDF, b: Board, points: Map<string, number>, y0: number) {
     pdf.text(`Han siger Danmark/-s ${b.danmark ?? '_____'} gange`, W - M, bottom + 5.5, { align: 'right' });
   }
   pdf.setTextColor(MUTED).setFontSize(9)
-    .text(bingo ? 'Kryds af, når ordet falder. En hel vandret række er første præmie, fuld plade er hovedpræmien. Kronen er gratis.'
+    .text(bingo ? 'Vandret række er første præmie, alle 8 ord er fuld plade. Bonusordet er ekstra: siger han det, har du vundet.'
       : 'Kryds af, når ordet falder, og læg pointene sammen. Skriv joker og gæt, før talen begynder.', M, bottom + (bingo ? 5 : 11));
 }
 
@@ -90,8 +94,8 @@ function star(pdf: jsPDF, x: number, y: number, r: number, color: string) {
 }
 
 /** As large as fits: long words get smaller, phrases may take two lines from the size where the cell has room for them. */
-function fit(pdf: jsPDF, word: string, x: number, y: number, width: number, twoLinesFrom: number) {
-  pdf.setTextColor(INK).setFont('helvetica', 'bold');
+function fit(pdf: jsPDF, word: string, x: number, y: number, width: number, twoLinesFrom: number, color = INK) {
+  pdf.setTextColor(color).setFont('helvetica', 'bold');
   for (let size = 17; ; size--) {
     pdf.setFontSize(size);
     const lines = pdf.splitTextToSize(word, width) as string[];

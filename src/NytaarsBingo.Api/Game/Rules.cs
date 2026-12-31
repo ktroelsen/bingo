@@ -4,11 +4,11 @@ namespace NytaarsBingo.Api.Game;
 public record Hit(int At, int Count, string? Quote);
 
 /// <summary>Rank 1 is best; equal boards share it. LineRank/FullRank: bingo only, null until reached.</summary>
-public record Standing(string Id, int Rank, int Hits, int Points, int? LineRank, int? FullRank, string? LineWord, string? FullWord);
+public record Standing(string Id, int Rank, int Hits, int Points, int? LineRank, int? FullRank, string? LineWord, string? FullWord, bool Bonus = false);
 
 public static class Rules
 {
-    /// <summary>Bingo: a 3×3 board with a free crown in the middle, so row 2 has two words.</summary>
+    /// <summary>Bingo: a 3×3 board with the bonus word in the middle, which a row does not need, so row 2 has two words.</summary>
     public static readonly int[][] Lines = [[0, 1, 2], [3, 4], [5, 6, 7]];
     const double BingoMaxOdds = 1.5;
 
@@ -45,6 +45,29 @@ public static class Rules
         }
     }
 
+    const double BonusMinOdds = 25;
+
+    /// <summary>A wild word for the middle, not on the board already and, while there are enough, not on another board either.</summary>
+    public static string DrawBonus(Board board, Random random, IEnumerable<Board> others)
+    {
+        var words = board.Words.Select(Words.Find).OfType<Word>().ToList();
+        var pool = Words.All.Where(w => w.Odds >= BonusMinOdds && !words.Any(x => Words.Clash(x, w))).ToArray();
+        var used = others.Select(b => b.Bonus).ToHashSet();
+        var free = pool.Where(w => !used.Contains(w.Text)).ToArray();
+        return random.GetItems(free.Length > 0 ? free : pool, 1)[0].Text;
+    }
+
+    /// <summary>Boards from before there was a bonus word get one, keeping their number and words.</summary>
+    public static bool AddMissingBonus(GameDoc g, Random random)
+    {
+        var missing = g.Boards.Where(b => b is { Kind: Kind.Bingo, Bonus: null }).ToList();
+        foreach (var b in missing) b.Bonus = DrawBonus(b, random, g.Boards);
+        return missing.Count > 0;
+    }
+
+    /// <summary>Every word in play, the bonus words too.</summary>
+    public static IEnumerable<string> InPlay(GameDoc g) => g.Boards.SelectMany(b => b.Bonus is { } x ? b.Words.Append(x) : b.Words).Distinct();
+
     static string Key(IEnumerable<string> words) => string.Join('|', words.Order(StringComparer.Ordinal));
 
     public static Dictionary<string, Hit> Hits(GameDoc g)
@@ -52,7 +75,7 @@ public static class Rules
         if (g.Speech is not { Text: var text })
             return g.Calls.Select((c, i) => (c.Word, Hit: new Hit(i, 1, null))).ToDictionary(x => x.Word, x => x.Hit);
         var hits = new Dictionary<string, Hit>();
-        foreach (var word in g.Boards.SelectMany(b => b.Words).Distinct())
+        foreach (var word in InPlay(g))
         {
             if (Words.Find(word) is not { } w) continue;
             var m = w.Regex.Matches(text);
@@ -95,14 +118,15 @@ public static class Rules
             var line = Lines.Select(Done).Where(x => x is not null).OrderBy(x => x!.Value.At).FirstOrDefault();
             var got = b.Words.Where(hits.ContainsKey).ToList();
             return (Board: b, Line: line, Full: Done(Enumerable.Range(0, b.Words.Count)), Hits: got.Count,
-                Last: got.Count == 0 ? 0 : got.Max(w => hits[w].At));
+                Last: got.Count == 0 ? 0 : got.Max(w => hits[w].At),
+                BonusAt: b.Bonus is { } x && hits.TryGetValue(x, out var h) ? h.At : int.MaxValue);
         }).ToList();
-        // Most words first; with equally many, the one who got there first. So full boards come in the order they fell.
+        // The bonus word beats everything, the first to fall first. Then most words; with equally many, the one who got there first. So full boards come in the order they fell.
         return [.. rows.Select(r => new Standing(r.Board.Id,
-                1 + rows.Count(o => o.Hits > r.Hits || (o.Hits == r.Hits && o.Last < r.Last)), r.Hits, 0,
+                1 + rows.Count(o => o.BonusAt < r.BonusAt || (o.BonusAt == int.MaxValue && r.BonusAt == int.MaxValue && (o.Hits > r.Hits || (o.Hits == r.Hits && o.Last < r.Last)))), r.Hits, 0,
                 r.Line is { } l ? 1 + rows.Count(o => o.Line?.At < l.At) : null,
                 r.Full is { } f ? 1 + rows.Count(o => o.Full?.At < f.At) : null,
-                r.Line?.Word, r.Full?.Word))
+                r.Line?.Word, r.Full?.Word, r.BonusAt < int.MaxValue))
             .OrderBy(s => s.Rank)];
     }
 

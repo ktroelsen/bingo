@@ -47,13 +47,15 @@ export type Me = { name: string; admin: boolean };
 
 // Mirrors src/NytaarsBingo.Api/Game/Models.cs, Rules.cs and GameEndpoints.cs. A new field goes in both.
 export type Kind = 'Bingo' | 'Points';
-export type Board = { id: string; kind: Kind; no: number; name: string | null; words: string[]; joker: string | null; danmark: number | null };
+export type Board = { id: string; kind: Kind; no: number; name: string | null; words: string[]; bonus: string | null; joker: string | null; danmark: number | null };
 /** at: place in the speech, or in the order of the calls. quote only once the text is out. */
 export type Hit = { at: number; count: number; quote: string | null };
 export type Word = { text: string; points: number; hit: Hit | null };
 export type Standing = {
   id: string; rank: number; hits: number; points: number;
   lineRank: number | null; fullRank: number | null; lineWord: string | null; fullWord: string | null;
+  /** The bonus word fell: the board has won. */
+  bonus: boolean;
 };
 export type State = {
   version: number; startsAt: string; locked: boolean; boards: Board[]; words: Word[]; bingo: Standing[]; points: Standing[];

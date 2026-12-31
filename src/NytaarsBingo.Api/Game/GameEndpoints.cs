@@ -21,7 +21,7 @@ public static class GameEndpoints
     static StateView View(GameDoc g, Sync sync)
     {
         var hits = Rules.Hits(g);
-        var words = g.Boards.SelectMany(b => b.Words).Distinct().Select(Words.Find).OfType<Word>()
+        var words = Rules.InPlay(g).Select(Words.Find).OfType<Word>()
             .Select(w => new WordView(w.Text, w.Points, hits.GetValueOrDefault(w.Text))).ToList();
         return new(g.Version, sync.StartsAt, sync.Started, [.. g.Boards.OrderBy(b => b.Kind).ThenBy(b => b.No)], words,
             Rules.Table(g, Kind.Bingo, hits), Rules.Table(g, Kind.Points, hits),
@@ -89,6 +89,7 @@ public static class GameEndpoints
                     Name = names.ElementAtOrDefault(i), Words = Rules.Draw(n.Kind, Random.Shared, g.Boards),
                 });
             }
+            Rules.AddMissingBonus(g, Random.Shared);
             return null;
         }, ct));
 
