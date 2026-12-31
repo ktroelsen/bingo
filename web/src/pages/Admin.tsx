@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { errorMessage, type Kind, type State } from '../api';
 import { adminErrorMessage, useAuth } from '../auth';
 import { KINDS } from '../components/KindTabs';
@@ -48,7 +49,17 @@ function useRun() {
 }
 
 function Tools() {
-  return <div className="space-y-5"><MakeBoards /><SpeechTools /><Cleanup /></div>;
+  return <div className="space-y-5"><MakeBoards /><WordsLink /><SpeechTools /><Cleanup /></div>;
+}
+
+function WordsLink() {
+  return (
+    <section className="card p-5">
+      <h2 className="mb-1 text-xl font-bold">Ordlisten</h2>
+      <p className="mb-3 text-sm text-muted">Se alle ord, og tilføj, ret eller slet dem.</p>
+      <Link to="/admin/ord" className="btn-quiet">Åbn ordlisten</Link>
+    </section>
+  );
 }
 
 function MakeBoards() {

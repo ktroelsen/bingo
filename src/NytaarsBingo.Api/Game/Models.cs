@@ -8,6 +8,8 @@ public class GameDoc
     public int Version { get; set; } = 1;
     public List<string> People { get; set; } = [];
     public List<Board> Boards { get; set; } = [];
+    /// <summary>The whole word list once the admin has changed it; null is Seed/words.tsv.</summary>
+    public List<WordEntry>? Words { get; set; }
     /// <summary>Words the caller has ticked off during the speech, in order.</summary>
     public List<Call> Calls { get; set; } = [];
     /// <summary>The published text. Once here, it decides everything and the calls no longer count.</summary>

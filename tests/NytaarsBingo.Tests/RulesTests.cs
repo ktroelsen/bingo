@@ -4,7 +4,7 @@ namespace NytaarsBingo.Tests;
 
 public class RulesTests
 {
-    static bool Says(string word, string text) => Words.Find(word)!.Regex.IsMatch(text);
+    static bool Says(string word, string text) => Words.Seed.Find(word)!.Regex.IsMatch(text);
 
     [Theory]
     [InlineData("Krig/-en", "midt i krigen.", true)]
@@ -22,9 +22,9 @@ public class RulesTests
     [Fact]
     public void The_word_list_is_sound()
     {
-        Assert.Equal(413, Words.All.Count);
-        Assert.All(Words.All, w => Assert.Matches(w.Regex, w.Forms[0]));
-        Assert.Equal((1, 4, 12, 25), (Words.Find("Grønland")!.Points, Words.Find("Kærlighed")!.Points, Words.Find("Mette Frederiksen")!.Points, Words.Find("Skibidi")!.Points));
+        Assert.Equal(413, Words.Seed.All.Count);
+        Assert.All(Words.Seed.All, w => Assert.Matches(w.Regex, w.Forms[0]));
+        Assert.Equal((1, 4, 12, 25), (Words.Seed.Find("Grønland")!.Points, Words.Seed.Find("Kærlighed")!.Points, Words.Seed.Find("Mette Frederiksen")!.Points, Words.Seed.Find("Skibidi")!.Points));
     }
 
     [Fact]
@@ -35,9 +35,9 @@ public class RulesTests
             List<Board> all = [];
             for (var i = 1; i <= 100; i++)
             {
-                var words = Rules.Draw(kind, new Random(i), all);
+                var words = Rules.Draw(Words.Seed, kind, new Random(i), all)!;
                 Assert.Equal(size, words.Distinct().Count());
-                var ws = words.Select(w => Words.Find(w)!).ToList();
+                var ws = words.Select(w => Words.Seed.Find(w)!).ToList();
                 Assert.DoesNotContain(ws, a => ws.Any(b => a != b && Words.Clash(a, b)));
                 if (kind == Kind.Points) Assert.Equal([4, 4, 3, 1], new[] { ws.Count(w => w.Odds <= 1.25), ws.Count(w => w.Odds is > 1.25 and <= 2.5), ws.Count(w => w.Odds is > 2.5 and < 10), ws.Count(w => w.Odds >= 10) });
                 all.Add(new Board { Id = $"{i}", Kind = kind, Words = words });
@@ -83,8 +83,8 @@ public class RulesTests
     [Fact]
     public void Every_word_has_its_own_number_and_the_highest_one_said_settles_a_tie()
     {
-        Assert.Equal(Enumerable.Range(1, 413), Words.All.Select(w => w.Chance));
-        Assert.All(Words.All.Zip(Words.All.Skip(1)), p => Assert.True(p.First.Odds <= p.Second.Odds)); // 1 is the likeliest
+        Assert.Equal(Enumerable.Range(1, 413), Words.Seed.All.Select(w => w.Chance));
+        Assert.All(Words.Seed.All.Zip(Words.Seed.All.Skip(1)), p => Assert.True(p.First.Odds <= p.Second.Odds)); // 1 is the likeliest
         Board B(string id, params string[] said) => new() { Id = id, Kind = Kind.Bingo, Words = [.. said, "NATO", "EU", "Mor", "Far", "Norge", "Soldater"] };
         var g = new GameDoc
         {
@@ -94,7 +94,7 @@ public class RulesTests
         var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
         // The same highest number: then the next highest.
         Assert.Equal([("a", 1), ("b", 2), ("c", 3), ("none", 4)], t.Select(s => (s.Id, s.Rank)));
-        Assert.Equal([Words.Find("Isabella")!.Chance, Words.Find("Isabella")!.Chance, Words.Find("Børn")!.Chance, null], t.Select(s => s.High));
+        Assert.Equal([Words.Seed.Find("Isabella")!.Chance, Words.Seed.Find("Isabella")!.Chance, Words.Seed.Find("Børn")!.Chance, null], t.Select(s => s.High));
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class RulesTests
         Assert.False(Rules.AddMissingBonus(g, new Random(2)));
         var bonus = g.Boards.Take(14).Select(b => b.Bonus!).ToList();
         Assert.Equal(14, bonus.Distinct().Count());
-        Assert.All(bonus, x => Assert.True(Words.Find(x)!.Odds >= 25));
+        Assert.All(bonus, x => Assert.True(Words.Seed.Find(x)!.Odds >= 25));
         Assert.Null(g.Boards[14].Bonus);
         Assert.Equal(W[..8], g.Boards[0].Words);
     }

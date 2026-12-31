@@ -51,6 +51,8 @@ export type Board = { id: string; kind: Kind; no: number; name: string | null; w
 /** at: place in the speech, or in the order of the calls. quote only once the text is out. */
 export type Hit = { at: number; count: number; quote: string | null };
 export type Word = { text: string; points: number; /** 1 (likeliest) to the number of words (wildest). */ chance: number; hit: Hit | null };
+/** A row of the admin's word list (GET /api/words). number: 1 is the likeliest. boards: where it stands. */
+export type WordRow = { text: string; odds: number; points: number; number: number; boards: string[]; bingo: boolean; bonus: boolean; forPoints: boolean };
 export type Standing = {
   id: string; rank: number; hits: number; points: number;
   fullRank: number | null; fullWord: string | null;

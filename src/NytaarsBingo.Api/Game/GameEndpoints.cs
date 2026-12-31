@@ -12,6 +12,10 @@ public record ClaudeView(bool Ready, bool Busy, string? Error);
 
 public record NewBoards(Kind Kind, int Count, List<string>? Names);
 public record BoardEdit(string? Name, string? Joker, int? Danmark);
+/// <summary>Number: 1 is the likeliest. Boards: where it stands. Bingo, Bonus, ForPoints: where it can be drawn.</summary>
+public record WordRow(string Text, double Odds, int Points, int Number, List<string> Boards, bool Bingo, bool Bonus, bool ForPoints);
+/// <summary>Old: the word to change; null adds one.</summary>
+public record WordEdit(string? Old, string? Text, double Odds);
 public record CallRequest(string Word, bool Said);
 public record FetchRequest(bool Rehearsal);
 public record PasteRequest(string? Text);
@@ -23,7 +27,7 @@ public static class GameEndpoints
     static StateView View(GameDoc g, Sync sync, Finder finder)
     {
         var hits = Rules.Hits(g);
-        var words = Rules.InPlay(g).Select(Words.Find).OfType<Word>()
+        var words = Rules.InPlay(g).Select(Words.Of(g).Find).OfType<Word>()
             .Select(w => new WordView(w.Text, w.Points, w.Chance, hits.GetValueOrDefault(w.Text))).ToList();
         return new(g.Version, sync.StartsAt, sync.Started, [.. g.Boards.OrderBy(b => b.Kind).ThenBy(b => b.No)], words,
             Rules.Table(g, Kind.Bingo, hits), Rules.Table(g, Kind.Points, hits),
@@ -83,16 +87,22 @@ public static class GameEndpoints
             if (count < 1) return "Vælg mindst én plade.";
             if (count + g.Boards.Count(b => b.Kind == n.Kind) > MaxBoards) return $"Der kan højst være {MaxBoards} plader i hvert spil.";
             var no = g.Boards.Where(b => b.Kind == n.Kind).Select(b => b.No).DefaultIfEmpty(0).Max();
+            var before = g.Boards.Count;
+            // All of them or none: what is changed here is kept, also when the answer is no.
+            string No(string why) { g.Boards.RemoveRange(before, g.Boards.Count - before); return why; }
             for (var i = 0; i < count; i++)
             {
                 no++;
+                if (Rules.Draw(Words.Of(g), n.Kind, Random.Shared, g.Boards) is not { } words)
+                    return No("Der er for få ord til så mange forskellige plader. Tilføj flere ord, eller lav færre plader.");
                 g.Boards.Add(new Board
                 {
                     Id = $"{(n.Kind == Kind.Bingo ? "B" : "P")}{no}", Kind = n.Kind, No = no,
-                    Name = names.ElementAtOrDefault(i), Words = Rules.Draw(n.Kind, Random.Shared, g.Boards),
+                    Name = names.ElementAtOrDefault(i), Words = words,
                 });
             }
             Rules.AddMissingBonus(g, Random.Shared);
+            if (g.Boards.Any(b => b is { Kind: Kind.Bingo, Bonus: null })) return No("Der er ingen ord til bonusfeltet. Tilføj et med odds på mindst 25.");
             return null;
         }, ct));
 
@@ -102,10 +112,26 @@ public static class GameEndpoints
         admin.MapDelete("/boards", (Kind kind, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
             Change(doc, sync, finder, g => { g.Boards.RemoveAll(b => b.Kind == kind); return null; }, ct));
 
+        // The word list, all of it. It is fixed once he has started: the boards on the table are what counts then.
+        admin.MapGet("/words", async (JsonDoc<GameDoc> doc, CancellationToken ct) =>
+        {
+            var g = await doc.ReadAsync(ct);
+            return Words.Of(g).All.Select(w =>
+            {
+                var (bingo, bonus, points) = Rules.Uses(w);
+                return new WordRow(w.Text, w.Odds, w.Points, w.Chance, [.. g.Boards.Where(b => b.Words.Contains(w.Text) || b.Bonus == w.Text).Select(b => b.Id)], bingo, bonus, points);
+            }).ToList();
+        });
+        const string Fixed = "Talen er begyndt, så ordene ligger fast.";
+        admin.MapPut("/words", (WordEdit e, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
+            Change(doc, sync, finder, g => sync.Started ? Fixed : Words.Edit(g, e.Old, new(e.Text ?? "", e.Odds)), ct));
+        admin.MapDelete("/words", (string text, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
+            Change(doc, sync, finder, g => sync.Started ? Fixed : Words.Edit(g, text, null), ct));
+
         admin.MapPost("/calls", (CallRequest c, JsonDoc<GameDoc> doc, Sync sync, Finder finder, TimeProvider clock, CancellationToken ct) => Change(doc, sync, finder, g =>
         {
             if (g.Speech is not null) return "Teksten er hentet, så den afgør ordene nu.";
-            if (Words.Find(c.Word) is null) return "Ordet er ikke med i spillet.";
+            if (Words.Of(g).Find(c.Word) is null) return "Ordet er ikke med i spillet.";
             var had = g.Calls.Any(x => x.Word == c.Word);
             if (c.Said && !had) g.Calls.Add(new(c.Word, clock.GetUtcNow()));
             if (!c.Said) g.Calls.RemoveAll(x => x.Word == c.Word);

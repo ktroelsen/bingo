@@ -19,16 +19,17 @@ public static class Rules
         return n.Length is > 0 and <= 30 && !n.Any(char.IsControl) ? n : null;
     }
 
-    public static List<string> Draw(Kind kind, Random random, IEnumerable<Board> others)
+    /// <summary>Null when there are too few words for one more board.</summary>
+    public static List<string>? Draw(WordList list, Kind kind, Random random, IEnumerable<Board> others)
     {
         var taken = others.Where(b => b.Kind == kind).Select(b => Key(b.Words)).ToHashSet();
-        while (true)
+        for (var attempt = 0; attempt < 300; attempt++)
         {
             List<Word> picked = [];
             var parts = kind == Kind.Bingo ? [(8, 1, BingoMaxOdds)] : Mix;
             foreach (var (count, min, max) in parts)
             {
-                var pool = Words.All.Where(w => w.Odds >= min && w.Odds <= max).ToArray();
+                var pool = list.All.Where(w => w.Odds >= min && w.Odds <= max).ToArray();
                 random.Shuffle(pool);
                 var want = picked.Count + count;
                 foreach (var w in pool)
@@ -37,30 +38,36 @@ public static class Rules
                     if (!picked.Any(p => Words.Clash(p, w))) picked.Add(w);
                 }
             }
+            if (picked.Count < parts.Sum(p => p.Item1)) continue;
             var words = picked.Select(w => w.Text).ToArray();
             random.Shuffle(words);
             if (!taken.Contains(Key(words))) return [.. words]; // no two boards alike
         }
+        return null;
     }
 
     const double BonusMinOdds = 25;
 
+    /// <summary>Which boards a word can come on.</summary>
+    public static (bool Bingo, bool Bonus, bool Points) Uses(Word w) =>
+        (w.Odds <= BingoMaxOdds, w.Odds >= BonusMinOdds, Mix.Any(m => w.Odds >= m.Min && w.Odds <= m.Max));
+
     /// <summary>A wild word for the middle, not on the board already and, while there are enough, not on another board either.</summary>
-    public static string DrawBonus(Board board, Random random, IEnumerable<Board> others)
+    public static string? DrawBonus(WordList list, Board board, Random random, IEnumerable<Board> others)
     {
-        var words = board.Words.Select(Words.Find).OfType<Word>().ToList();
-        var pool = Words.All.Where(w => w.Odds >= BonusMinOdds && !words.Any(x => Words.Clash(x, w))).ToArray();
+        var words = board.Words.Select(list.Find).OfType<Word>().ToList();
+        var pool = list.All.Where(w => w.Odds >= BonusMinOdds && !words.Any(x => Words.Clash(x, w))).ToArray();
         var used = others.Select(b => b.Bonus).ToHashSet();
         var free = pool.Where(w => !used.Contains(w.Text)).ToArray();
-        return random.GetItems(free.Length > 0 ? free : pool, 1)[0].Text;
+        return pool.Length == 0 ? null : random.GetItems(free.Length > 0 ? free : pool, 1)[0].Text;
     }
 
     /// <summary>Boards from before there was a bonus word get one, keeping their number and words.</summary>
     public static bool AddMissingBonus(GameDoc g, Random random)
     {
         var missing = g.Boards.Where(b => b is { Kind: Kind.Bingo, Bonus: null }).ToList();
-        foreach (var b in missing) b.Bonus = DrawBonus(b, random, g.Boards);
-        return missing.Count > 0;
+        foreach (var b in missing) b.Bonus = DrawBonus(Words.Of(g), b, random, g.Boards);
+        return missing.Any(b => b.Bonus is not null);
     }
 
     /// <summary>Every word in play, the bonus words too.</summary>
@@ -70,12 +77,12 @@ public static class Rules
 
     /// <summary>What settles a tie: the highest number among the fields that had fallen by then, the middle too; if two share it, the next highest, and so on.
     /// As of a moment, so a prize once won stays won. Counted down from 999 with three digits each, so the best text sorts first.</summary>
-    static string High(Board b, Dictionary<string, Hit> hits, int at) => string.Concat(Said(b, hits, at).Select(n => (999 - n).ToString("000")));
+    static string High(WordList list, Board b, Dictionary<string, Hit> hits, int at) => string.Concat(Said(list, b, hits, at).Select(n => (999 - n).ToString("000")));
 
-    static IEnumerable<int> Said(Board b, Dictionary<string, Hit> hits, int at) =>
-        Fields(b).Where(w => hits.TryGetValue(w, out var h) && h.At <= at).Select(w => Words.Find(w)?.Chance ?? 0).OrderDescending();
+    static IEnumerable<int> Said(WordList list, Board b, Dictionary<string, Hit> hits, int at) =>
+        Fields(b).Where(w => hits.TryGetValue(w, out var h) && h.At <= at).Select(w => list.Find(w)?.Chance ?? 0).OrderDescending();
 
-    static int? Highest(Board b, Dictionary<string, Hit> hits) => Said(b, hits, int.MaxValue).Cast<int?>().FirstOrDefault();
+    static int? Highest(WordList list, Board b, Dictionary<string, Hit> hits) => Said(list, b, hits, int.MaxValue).Cast<int?>().FirstOrDefault();
 
     static string Key(IEnumerable<string> words) => string.Join('|', words.Order(StringComparer.Ordinal));
 
@@ -84,9 +91,10 @@ public static class Rules
         if (g.Speech is not { Text: var text })
             return g.Calls.Select((c, i) => (c.Word, Hit: new Hit(i, 1, null))).ToDictionary(x => x.Word, x => x.Hit);
         var hits = new Dictionary<string, Hit>();
+        var list = Words.Of(g);
         foreach (var word in InPlay(g))
         {
-            if (Words.Find(word) is not { } w) continue;
+            if (list.Find(word) is not { } w) continue;
             var m = w.Regex.Matches(text);
             // The word counts when it has been said in full.
             if (m.Count > 0) hits[word] = new(m[0].Index + m[0].Length, m.Count, Quote(text, m[0].Index, m[0].Length));
@@ -109,10 +117,10 @@ public static class Rules
     public static List<Standing> Table(GameDoc g, Kind kind, Dictionary<string, Hit> hits)
     {
         var boards = g.Boards.Where(b => b.Kind == kind).ToList();
-        return kind == Kind.Bingo ? Bingo(boards, hits) : Points(boards, hits, DanmarkCount(g));
+        return kind == Kind.Bingo ? Bingo(Words.Of(g), boards, hits) : Points(Words.Of(g), boards, hits, DanmarkCount(g));
     }
 
-    static List<Standing> Bingo(List<Board> boards, Dictionary<string, Hit> hits)
+    static List<Standing> Bingo(WordList list, List<Board> boards, Dictionary<string, Hit> hits)
     {
         var rows = boards.Select(b =>
         {
@@ -121,30 +129,30 @@ public static class Rules
             var count = b.Words.Count(hits.ContainsKey);
             var full = count == b.Words.Count;
             var bonusAt = b.Bonus is { } x && hits.TryGetValue(x, out var h) ? h.At : int.MaxValue;
-            var high = High(b, hits, int.MaxValue);
+            var high = High(list, b, hits, int.MaxValue);
             return (Board: b, Full: full, Hits: count, Last: last, High: high, Bonus: bonusAt < int.MaxValue,
                 // The bonus word beats everything, then the first full board, then most words. The highest number said settles
                 // a tie; who got there first counts only for a full board, or when even that is equal.
                 Key: (bonusAt < int.MaxValue ? (0, 0) : (1, full ? lastAt : int.MaxValue), -count, high, lastAt),
-                FullKey: full ? (lastAt, High(b, hits, lastAt)) : Never);
+                FullKey: full ? (lastAt, High(list, b, hits, lastAt)) : Never);
         }).ToList();
         return [.. rows.Select(r => new Standing(r.Board.Id, 1 + rows.Count(o => o.Key.CompareTo(r.Key) < 0), r.Hits, 0,
                 !r.Full ? null : 1 + rows.Count(o => o.FullKey.CompareTo(r.FullKey) < 0),
-                r.Full ? r.Last : null, r.Last, Highest(r.Board, hits), r.Bonus))
+                r.Full ? r.Last : null, r.Last, Highest(list, r.Board, hits), r.Bonus))
             .OrderBy(s => s.Rank)];
     }
 
     static readonly (int, string) Never = (int.MaxValue, "");
 
-    static List<Standing> Points(List<Board> boards, Dictionary<string, Hit> hits, int? danmark)
+    static List<Standing> Points(WordList list, List<Board> boards, Dictionary<string, Hit> hits, int? danmark)
     {
         var rows = boards.Select(b => (Board: b, Hits: b.Words.Count(hits.ContainsKey),
-            Points: b.Words.Where(hits.ContainsKey).Sum(w => Words.Find(w)!.Points * (w == b.Joker ? 2 : 1)),
+            Points: b.Words.Where(hits.ContainsKey).Sum(w => list.Find(w)!.Points * (w == b.Joker ? 2 : 1)),
             // Ties go to the closest guess; no guess is the worst guess, and before the text is out nobody knows. Then the highest number said.
-            High: High(b, hits, int.MaxValue),
+            High: High(list, b, hits, int.MaxValue),
             Off: danmark is { } d ? b.Danmark is { } guess ? Math.Abs(guess - d) : int.MaxValue : 0)).ToList();
         return [.. rows.Select(r => new Standing(r.Board.Id,
-                1 + rows.Count(o => o.Points > r.Points || (o.Points == r.Points && (o.Off < r.Off || (o.Off == r.Off && string.CompareOrdinal(o.High, r.High) < 0)))), r.Hits, r.Points, null, null, null, Highest(r.Board, hits)))
+                1 + rows.Count(o => o.Points > r.Points || (o.Points == r.Points && (o.Off < r.Off || (o.Off == r.Off && string.CompareOrdinal(o.High, r.High) < 0)))), r.Hits, r.Points, null, null, null, Highest(list, r.Board, hits)))
             .OrderBy(s => s.Rank)];
     }
 }
