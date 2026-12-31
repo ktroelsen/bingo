@@ -3,53 +3,61 @@ import type { Board, Word } from './api';
 
 // Two boards on an A4 page, one on each half, with a dashed line to cut along.
 const W = 210, HALF = 148.5, M = 14;
-const NIGHT = '#14213d', RED = '#d6334c', GOLD = '#e8b33a', WHITE = '#ffffff', INK = '#1c1917', MUTED = '#6b625a', LINE = '#b9afa4';
+const INK = '#1c1917';
 
-export function boardsPdf(boards: Board[], words: Word[]) {
+/** panel: the sky and the bonus field. outline: drawn around them when they are not filled with a colour. */
+type Look = { panel: string; onPanel: string; gold: string; badge: string; onBadge: string; outline: string | null; red: string; muted: string; cut: string };
+const COLOR: Look = { panel: '#14213d', onPanel: '#ffffff', gold: '#e8b33a', badge: '#e8b33a', onBadge: '#14213d', outline: null, red: '#d6334c', muted: '#6b625a', cut: '#b9afa4' };
+// White paper and black lines: no large dark areas and no greys a laser printer turns into dots.
+const MONO: Look = { panel: '#ffffff', onPanel: '#000000', gold: '#000000', badge: '#ffffff', onBadge: '#000000', outline: '#000000', red: '#000000', muted: '#000000', cut: '#000000' };
+
+export function boardsPdf(boards: Board[], words: Word[], mono = false) {
+  const c = mono ? MONO : COLOR;
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
   const info = new Map(words.map((w) => [w.text, w]));
   boards.forEach((b, i) => {
     if (i > 0 && i % 2 === 0) pdf.addPage();
     if (i % 2 === 0 && i + 1 < boards.length) {
-      pdf.setDrawColor(LINE).setLineWidth(0.2).setLineDashPattern([2, 2], 0).line(0, HALF, W, HALF).setLineDashPattern([], 0);
+      pdf.setDrawColor(c.cut).setLineWidth(0.2).setLineDashPattern([2, 2], 0).line(0, HALF, W, HALF).setLineDashPattern([], 0);
     }
-    draw(pdf, b, info, i % 2 === 0 ? 0 : HALF);
+    draw(pdf, c, b, info, i % 2 === 0 ? 0 : HALF);
   });
   return pdf;
 }
 
-function draw(pdf: jsPDF, b: Board, info: Map<string, Word>, y0: number) {
+function draw(pdf: jsPDF, c: Look, b: Board, info: Map<string, Word>, y0: number) {
   const bingo = b.kind === 'Bingo';
-  sky(pdf, y0 + 7);
-  pdf.setTextColor(GOLD).setFont('times', 'bolditalic').setFontSize(30).text(bingo ? 'Nytårsbingo' : 'Nytårspoint', M + 7, y0 + 20.5);
-  pdf.setTextColor(WHITE).setFont('helvetica', 'normal').setFontSize(10.5).text('Kongens nytårstale 2026', M + 7.5, y0 + 27.5);
+  sky(pdf, c, y0 + 7);
+  pdf.setTextColor(c.gold).setFont('times', 'bolditalic').setFontSize(30).text(bingo ? 'Nytårsbingo' : 'Nytårspoint', M + 7, y0 + 20.5);
+  pdf.setTextColor(c.onPanel).setFont('helvetica', 'normal').setFontSize(10.5).text('Kongens nytårstale 2026', M + 7.5, y0 + 27.5);
   // The number, big enough to call across the table.
-  pdf.setFillColor(GOLD).roundedRect(W - M - 34, y0 + 11, 28, 18, 3, 3, 'F');
-  pdf.setTextColor(NIGHT).setFontSize(8.5).text('PLADE NR.', W - M - 20, y0 + 15.5, { align: 'center' });
+  pdf.setFillColor(c.badge).setDrawColor(c.outline ?? c.badge).setLineWidth(1).roundedRect(W - M - 34, y0 + 11, 28, 18, 3, 3, 'FD');
+  pdf.setTextColor(c.onBadge).setFontSize(8.5).text('PLADE NR.', W - M - 20, y0 + 15.5, { align: 'center' });
   pdf.setFont('helvetica', 'bold').setFontSize(27).text(b.id, W - M - 20, y0 + 26, { align: 'center' });
   pdf.setTextColor(INK).setFont('helvetica', 'normal').setFontSize(12);
   pdf.text(b.name ? `Navn: ${b.name}` : 'Navn: ______________________________', M, y0 + 40);
-  pdf.setTextColor(RED).setFont('times', 'bolditalic').setFontSize(14).text('Godt nytår!', W - M, y0 + 40, { align: 'right' });
+  pdf.setTextColor(c.red).setFont('times', 'bolditalic').setFontSize(14).text('Godt nytår!', W - M, y0 + 40, { align: 'right' });
 
   const rows = bingo ? 3 : 4, top = y0 + 43.5, bottom = y0 + HALF - (bingo ? 13 : 19);
   const w = (W - 2 * M) / 3, h = (bottom - top) / rows;
   const cells: (string | null)[] = bingo ? [...b.words.slice(0, 4), null, ...b.words.slice(4)] : b.words;
   cells.forEach((word, i) => {
     const x = M + (i % 3) * w, y = top + Math.floor(i / 3) * h;
-    pdf.setDrawColor(GOLD).setLineWidth(0.7);
+    pdf.setDrawColor(c.gold).setLineWidth(0.7);
     if (word === null) {
-      pdf.setFillColor(NIGHT).roundedRect(x + 1, y + 1, w - 2, h - 2, 2.5, 2.5, 'FD');
-      for (const [dx, dy, r] of [[-22, -7, 1.6], [-14, -9.5, 0.9], [22, -6.5, 1.3], [15, -9.5, 1.1]]) star(pdf, x + w / 2 + dx, y + h / 2 + dy, r, dx < 0 ? WHITE : GOLD);
-      if (!b.bonus) return crown(pdf, x + w / 2, y + h / 2, 0.42);
-      crown(pdf, x + w / 2, y + 8, 0.2);
-      fit(pdf, b.bonus, x + w / 2, y + h / 2 + 2, w - 10, 13, GOLD);
-      pdf.setTextColor(WHITE).setFont('helvetica', 'normal').setFontSize(8.5).text(`BONUSORD: sagt = vundet (${info.get(b.bonus)?.chance ?? ''})`, x + w / 2, y + h - 4.5, { align: 'center' });
+      pdf.setFillColor(c.panel).roundedRect(x + 1, y + 1, w - 2, h - 2, 2.5, 2.5, 'FD');
+      if (c.outline) pdf.roundedRect(x + 2.2, y + 2.2, w - 4.4, h - 4.4, 1.8, 1.8, 'S'); // a double line sets it apart
+      for (const [dx, dy, r] of [[-22, -7, 1.6], [-14, -9.5, 0.9], [22, -6.5, 1.3], [15, -9.5, 1.1]]) star(pdf, x + w / 2 + dx, y + h / 2 + dy, r, dx < 0 ? c.onPanel : c.gold);
+      if (!b.bonus) return crown(pdf, c, x + w / 2, y + h / 2, 0.42);
+      crown(pdf, c, x + w / 2, y + 8, 0.2);
+      fit(pdf, b.bonus, x + w / 2, y + h / 2 + 2, w - 10, 13, c.gold);
+      pdf.setTextColor(c.onPanel).setFont('helvetica', 'normal').setFontSize(8.5).text(`BONUSORD: sagt = vundet (${info.get(b.bonus)?.chance ?? ''})`, x + w / 2, y + h - 4.5, { align: 'center' });
       return;
     }
     pdf.roundedRect(x + 1, y + 1, w - 2, h - 2, 2.5, 2.5, 'S');
     fit(pdf, word, x + w / 2, y + h / 2 - (bingo ? 0 : 2), w - 8, bingo ? 17 : 11);
     const { points: p = 0, chance = 0 } = info.get(word) ?? {};
-    const small = pdf.setTextColor(MUTED).setFont('helvetica', 'normal');
+    const small = pdf.setTextColor(c.muted).setFont('helvetica', 'normal');
     if (bingo) small.setFontSize(9).text(`${chance}`, x + w - 4, y + h - 4, { align: 'right' });
     else small.setFontSize(10).text(`${word === b.joker ? `Joker: ${p * 2}` : p} point (${chance})`, x + w / 2, y + h - 4, { align: 'center' });
   });
@@ -61,18 +69,18 @@ function draw(pdf: jsPDF, b: Board, info: Map<string, Word>, y0: number) {
   }
   const note = bingo ? 'Vandret række: første præmie. Alle 8 ord: fuld plade. Bonusordet vinder med det samme. Tallet er chancen og afgør uafgjort.'
     : 'Kryds af, og læg pointene sammen. Skriv joker og gæt før talen. Tallet i parentes er chancen og afgør uafgjort.';
-  pdf.setTextColor(MUTED).setFontSize(9);
+  pdf.setTextColor(c.muted).setFontSize(9);
   pdf.setFontSize(Math.min(9, 9 * (W - 2 * M) / pdf.getTextWidth(note))).text(note, M, bottom + (bingo ? 5 : 11)); // never past the edge
 }
 
 /** The night sky across the top: fireworks and stars between the title and the number. */
-function sky(pdf: jsPDF, y: number) {
-  pdf.setFillColor(NIGHT).roundedRect(M, y, W - 2 * M, 26, 4, 4, 'F');
-  burst(pdf, 108, y + 11, 8.5, 16, GOLD);
-  burst(pdf, 128, y + 15.5, 6.5, 14, RED);
-  burst(pdf, 145, y + 9, 5.5, 12, WHITE);
+function sky(pdf: jsPDF, c: Look, y: number) {
+  pdf.setFillColor(c.panel).setDrawColor(c.outline ?? c.panel).setLineWidth(0.7).roundedRect(M, y, W - 2 * M, 26, 4, 4, 'FD');
+  burst(pdf, 108, y + 11, 8.5, 16, c.gold);
+  burst(pdf, 128, y + 15.5, 6.5, 14, c.red);
+  burst(pdf, 145, y + 9, 5.5, 12, c.onPanel);
   for (const [x, dy, r] of [[93, 5, 1], [97, 20, 1.4], [118, 4.5, 0.8], [117, 22, 1], [137, 4, 1], [140, 21.5, 1.3], [152, 19, 0.8], [87, 13, 0.7], [18, 5, 0.8]])
-    star(pdf, x, y + dy, r, r > 1.2 ? GOLD : WHITE);
+    star(pdf, x, y + dy, r, r > 1.2 ? c.gold : c.onPanel);
 }
 
 /** One firework: rays that alternate long and short, with a spark at the end. */
@@ -110,10 +118,10 @@ function fit(pdf: jsPDF, word: string, x: number, y: number, width: number, twoL
 }
 
 /** components/Logo's crown, centred on x, y. */
-function crown(pdf: jsPDF, x: number, y: number, k: number) {
+function crown(pdf: jsPDF, c: Look, x: number, y: number, k: number) {
   const px = (v: number) => x + (v - 32) * k, py = (v: number) => y + (v - 31) * k;
   const pts = [[14, 22], [23, 31], [32, 16], [41, 31], [50, 22], [48, 42], [16, 42]];
-  pdf.setFillColor(GOLD);
+  pdf.setFillColor(c.gold);
   pdf.lines(pts.slice(1).map(([a, b], i) => [(a - pts[i][0]) * k, (b - pts[i][1]) * k]), px(14), py(22), [1, 1], 'F', true);
   pdf.rect(px(16), py(45), 32 * k, 5 * k, 'F');
   for (const [a, b] of [[14, 20], [32, 14], [50, 20]]) pdf.circle(px(a), py(b), 3.5 * k, 'F');

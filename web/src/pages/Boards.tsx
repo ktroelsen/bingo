@@ -41,6 +41,7 @@ function DownloadForm({ kind }: { kind: Kind }) {
   const boards = s.boards.filter((b) => b.kind === kind);
   const [count, setCount] = useState<string | null>(null);
   const [from, setFrom] = useState(boards[0].id);
+  const [mono, setMono] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const rest = boards.slice(Math.max(0, boards.findIndex((b) => b.id === from)));
@@ -50,7 +51,7 @@ function DownloadForm({ kind }: { kind: Kind }) {
     setBusy(true); setError(false);
     try {
       const { boardsPdf } = await import('../pdf');
-      boardsPdf(rest.slice(0, n), s.words).save(`nytaarsbingo-${kind === 'Bingo' ? 'bingo' : 'point'}-${rest[0].id}-${rest[n - 1].id}.pdf`);
+      boardsPdf(rest.slice(0, n), s.words, mono).save(`nytaarsbingo-${kind === 'Bingo' ? 'bingo' : 'point'}-${rest[0].id}-${rest[n - 1].id}.pdf`);
     } catch { setError(true); } finally { setBusy(false); }
   }
   return (
@@ -67,7 +68,10 @@ function DownloadForm({ kind }: { kind: Kind }) {
         </label>
         <button onClick={() => void download()} disabled={busy || n < 1} className="btn-primary"><Download className="h-4 w-4" /> Hent {n} {n === 1 ? 'plade' : 'plader'}</button>
       </div>
-      <p className="mt-3 text-sm text-muted">Der er to plader på hvert A4-ark. Klip midt over.</p>
+      <label className="mt-3 flex min-h-11 items-center gap-3 font-semibold">
+        <input type="checkbox" checked={mono} onChange={(e) => setMono(e.target.checked)} className="h-5 w-5 accent-accent" /> Til sort-hvid printer
+      </label>
+      <p className="mt-1 text-sm text-muted">Der er to plader på hvert A4-ark. Klip midt over.</p>
       {error && <p role="alert" className="mt-2 text-sm text-danger">PDF’en kunne ikke laves. Genindlæs siden, og prøv igen.</p>}
     </div>
   );
