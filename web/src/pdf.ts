@@ -41,6 +41,8 @@ function draw(pdf: jsPDF, c: Look, b: Board, info: Map<string, Word>, y0: number
   const rows = bingo ? 3 : 4, top = y0 + 43.5, bottom = y0 + HALF - (bingo ? 13 : 19);
   const w = (W - 2 * M) / 3, h = (bottom - top) / rows;
   const cells: (string | null)[] = bingo ? [...b.words.slice(0, 4), null, ...b.words.slice(4)] : b.words;
+  // The chance: just the number, right down in the corner.
+  const corner = (chance: number | undefined, right: number, base: number) => pdf.setFontSize(8).text(`${chance ?? ''}`, right, base, { align: 'right' });
   cells.forEach((word, i) => {
     const x = M + (i % 3) * w, y = top + Math.floor(i / 3) * h;
     pdf.setDrawColor(c.gold).setLineWidth(0.7);
@@ -51,15 +53,16 @@ function draw(pdf: jsPDF, c: Look, b: Board, info: Map<string, Word>, y0: number
       if (!b.bonus) return crown(pdf, c, x + w / 2, y + h / 2, 0.42);
       crown(pdf, c, x + w / 2, y + 8, 0.2);
       fit(pdf, b.bonus, x + w / 2, y + h / 2 + 2, w - 10, 13, c.gold);
-      pdf.setTextColor(c.onPanel).setFont('helvetica', 'normal').setFontSize(8.5).text(`BONUSORD: sagt = vundet (${info.get(b.bonus)?.chance ?? ''})`, x + w / 2, y + h - 4.5, { align: 'center' });
+      pdf.setTextColor(c.onPanel).setFont('helvetica', 'normal').setFontSize(8.5).text('BONUSORD: sagt = vundet', x + w / 2, y + h - 4.5, { align: 'center' });
+      corner(info.get(b.bonus)?.chance, x + w - 3.4, y + h - 3.4);
       return;
     }
     pdf.roundedRect(x + 1, y + 1, w - 2, h - 2, 2.5, 2.5, 'S');
     fit(pdf, word, x + w / 2, y + h / 2 - (bingo ? 0 : 2), w - 8, bingo ? 17 : 11);
     const { points: p = 0, chance = 0 } = info.get(word) ?? {};
-    const small = pdf.setTextColor(c.muted).setFont('helvetica', 'normal');
-    if (bingo) small.setFontSize(9).text(`${chance}`, x + w - 4, y + h - 4, { align: 'right' });
-    else small.setFontSize(10).text(`${word === b.joker ? `Joker: ${p * 2}` : p} point (${chance})`, x + w / 2, y + h - 4, { align: 'center' });
+    pdf.setTextColor(c.muted).setFont('helvetica', 'normal');
+    corner(chance, x + w - 2.6, y + h - 2.6);
+    if (!bingo) pdf.setFontSize(10).text(`${word === b.joker ? `Joker: ${p * 2}` : p} point`, x + w / 2, y + h - 4, { align: 'center' });
   });
 
   pdf.setTextColor(INK).setFont('helvetica', 'normal').setFontSize(11);
@@ -67,8 +70,8 @@ function draw(pdf: jsPDF, c: Look, b: Board, info: Map<string, Word>, y0: number
     pdf.text(`Joker (tæller dobbelt): ${b.joker ?? '____________________'}`, M, bottom + 5.5);
     pdf.text(`Han siger Danmark/-s ${b.danmark ?? '_____'} gange`, W - M, bottom + 5.5, { align: 'right' });
   }
-  const note = bingo ? 'Vandret række: første præmie. Alle 8 ord: fuld plade. Bonusordet vinder med det samme. Tallet er chancen og afgør uafgjort.'
-    : 'Kryds af, og læg pointene sammen. Skriv joker og gæt før talen. Tallet i parentes er chancen og afgør uafgjort.';
+  const note = bingo ? 'Vandret række: første præmie. Alle 8 ord: fuld plade. Bonusordet vinder med det samme. Tallet i hjørnet er chancen og afgør uafgjort.'
+    : 'Kryds af, og læg pointene sammen. Skriv joker og gæt før talen. Tallet i hjørnet er chancen og afgør uafgjort.';
   pdf.setTextColor(c.muted).setFontSize(9);
   pdf.setFontSize(Math.min(9, 9 * (W - 2 * M) / pdf.getTextWidth(note))).text(note, M, bottom + (bingo ? 5 : 11)); // never past the edge
 }
