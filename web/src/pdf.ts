@@ -70,8 +70,8 @@ function draw(pdf: jsPDF, c: Look, b: Board, info: Map<string, Word>, y0: number
     pdf.text(`Joker (tæller dobbelt): ${b.joker ?? '____________________'}`, M, bottom + 5.5);
     pdf.text(`Han siger Danmark/-s ${b.danmark ?? '_____'} gange`, W - M, bottom + 5.5, { align: 'right' });
   }
-  const note = bingo ? 'Vandret række: første præmie. Alle 8 ord: fuld plade. Bonusordet vinder med det samme. Tallet i hjørnet er chancen og afgør uafgjort.'
-    : 'Kryds af, og læg pointene sammen. Skriv joker og gæt før talen. Tallet i hjørnet er chancen og afgør uafgjort.';
+  const note = bingo ? 'Først med fuld plade vinder (midten tæller ikke med). Bonusordet vinder også. Uafgjort: mindste tal, der ikke er krydset af, vinder.'
+    : 'Kryds af, og læg pointene sammen. Skriv joker og gæt før talen. Uafgjort: bedste gæt, så mindste tal, der ikke er krydset af.';
   pdf.setTextColor(c.muted).setFontSize(9);
   pdf.setFontSize(Math.min(9, 9 * (W - 2 * M) / pdf.getTextWidth(note))).text(note, M, bottom + (bingo ? 5 : 11)); // never past the edge
 }

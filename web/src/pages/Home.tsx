@@ -44,8 +44,8 @@ export default function Home() {
           </ol>
           <p className="mt-3 text-sm text-muted">
             {kind === 'Bingo'
-              ? 'Falder bonusordet i midten, vinder pladen med det samme. Ellers vinder flest ord. Står det lige, er den med den største rest foran: chancetallene for de felter, der mangler, lagt sammen.'
-              : 'Flest point vinder. Står det lige, afgør gættet på “Danmark/-s” det, når talens tekst er hentet. Er gættet også lige godt, vinder den største rest: chancetallene for de felter, der mangler, lagt sammen.'}
+              ? 'Bonusordet i midten vinder med det samme. Ellers vinder den første med fuld plade, hvor midten ikke tæller med. Er der ingen, vinder flest ord. Står det lige, vinder den med det mindste tal, der ikke er krydset af.'
+              : 'Flest point vinder. Står det lige, afgør gættet på “Danmark/-s” det, når talens tekst er hentet. Er gættet også lige godt, vinder den med det mindste tal, der ikke er krydset af.'}
           </p>
         </>
       )}
@@ -56,12 +56,12 @@ export default function Home() {
 function detail(b: Board, t: Standing, kind: Kind, s: State) {
   if (kind === 'Points') {
     const guess = b.danmark === null ? 'intet gæt på Danmark' : `gæt på Danmark: ${b.danmark}`;
-    return `${t.hits}/12 ord, ${s.locked && b.joker ? `joker: ${b.joker}, ` : ''}${guess}, rest ${t.rest}`;
+    return `${t.hits}/12 ord, ${s.locked && b.joker ? `joker: ${b.joker}, ` : ''}${guess}, mindste tal ${t.low}`;
   }
-  if (t.bonus) return `Vundet på bonusordet “${b.bonus}”`;
-  if (t.fullRank) return `Rest ${t.rest}, fuld plade på “${t.fullWord}”`;
+  if (t.bonus) return `Vundet på bonusordet “${b.bonus}”, mindste tal ${t.low}`;
+  if (t.fullRank) return `Fuld plade på “${t.fullWord}”, mindste tal ${t.low}`;
   if (!t.lastWord) return 'Ingen ord endnu';
-  return `Rest ${t.rest}, ${t.lineRank ? `række på “${t.lineWord}”` : 'ingen række endnu'}`;
+  return `Mindste tal ${t.low}, ${t.lineRank ? `række på “${t.lineWord}”` : 'ingen række endnu'}`;
 }
 
 function Prizes({ rows, none }: { rows: { t: Standing; b: Board }[]; none: string }) {

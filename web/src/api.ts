@@ -54,8 +54,8 @@ export type Word = { text: string; points: number; /** 1 (wildest) to the number
 export type Standing = {
   id: string; rank: number; hits: number; points: number;
   lineRank: number | null; fullRank: number | null; lineWord: string | null; fullWord: string | null;
-  /** The word that brought it to this many, and the chances of the missing fields added up (settles ties). */
-  lastWord: string | null; rest: number;
+  /** The word that brought it to this many, and the smallest number still missing (settles ties). */
+  lastWord: string | null; low: number;
   /** The bonus word fell: the board has won. */
   bonus: boolean;
 };
