@@ -61,16 +61,16 @@ function detail(b: Board, t: Standing, kind: Kind, s: State) {
   if (t.bonus) return `Vundet på bonusordet “${b.bonus}”, højeste tal ${t.high ?? '-'}`;
   if (t.fullRank) return `Fuld plade på “${t.fullWord}”, højeste tal ${t.high ?? '-'}`;
   if (!t.lastWord) return 'Ingen ord endnu';
-  return `Højeste tal ${t.high}, ${t.lineRank ? `række på “${t.lineWord}”` : 'ingen række endnu'}`;
+  return `Senest “${t.lastWord}”, højeste tal ${t.high}`;
 }
 
 function Prizes({ rows, none }: { rows: { t: Standing; b: Board }[]; none: string }) {
   const names = (first: (t: Standing) => boolean) => rows.filter(({ t }) => first(t)).map(({ b }) => who(b)).join(', ');
   const bonus = names((t) => t.bonus);
-  const line = names((t) => t.lineRank === 1), full = names((t) => t.fullRank === 1);
+  const full = names((t) => t.fullRank === 1);
   return (
     <dl className="mb-4 grid gap-3 sm:grid-cols-2">
-      {[...(bonus ? [['Vundet på bonusord', bonus]] : []), ['Første række', line], ['Første fulde plade', full]].map(([label, value]) => (
+      {[...(bonus ? [['Vundet på bonusord', bonus]] : []), ['Første fulde plade', full]].map(([label, value]) => (
         <div key={label} className="card p-4">
           <dt className="flex items-center gap-2 text-sm text-muted"><CrownIcon className="h-4 w-4 text-gold" /> {label}</dt>
           <dd className="mt-1 font-bold break-words">{value || none}</dd>

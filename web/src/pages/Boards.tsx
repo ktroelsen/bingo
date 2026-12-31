@@ -5,6 +5,7 @@ import type { Kind } from '../api';
 import { useAuth } from '../auth';
 import { KindTabs, useKind } from '../components/KindTabs';
 import { PageHeader } from '../components/Layout';
+import Lottery from '../components/Lottery';
 import { same } from '../format';
 import { useGame } from '../state';
 
@@ -30,6 +31,7 @@ export default function Boards() {
               </li>
             ))}
           </ul>
+          {kind === 'Bingo' && <Lottery />}
         </>
       )}
     </>

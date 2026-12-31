@@ -53,7 +53,7 @@ export type Hit = { at: number; count: number; quote: string | null };
 export type Word = { text: string; points: number; /** 1 (likeliest) to the number of words (wildest). */ chance: number; hit: Hit | null };
 export type Standing = {
   id: string; rank: number; hits: number; points: number;
-  lineRank: number | null; fullRank: number | null; lineWord: string | null; fullWord: string | null;
+  fullRank: number | null; fullWord: string | null;
   /** The word that brought it to this many, and the highest number that has fallen (settles ties). */
   lastWord: string | null; high: number | null;
   /** The bonus word fell: the board has won. */

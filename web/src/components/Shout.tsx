@@ -4,12 +4,12 @@ import { Link } from 'react-router';
 import type { State } from '../api';
 import { who } from '../format';
 
-type News = { id: string; name: string; kind: 'bonus' | 'full' | 'line'; word: string };
+type News = { id: string; name: string; kind: 'bonus' | 'full'; word: string };
 
-const ORDER = ['bonus', 'full', 'line'];
-const TITLE = { bonus: 'BONUSORD! Vinder', full: 'BINGO! Fuld plade', line: 'Række' };
+const ORDER = ['bonus', 'full'];
+const TITLE = { bonus: 'BONUSORD! Vinder', full: 'BINGO! Fuld plade' };
 
-/** The boards that got a row, a full board or their bonus word between two states. */
+/** The boards that got a full board or their bonus word between two states. */
 export function bingos(before: State, after: State): News[] {
   const old = new Map(before.bingo.map((t) => [t.id, t]));
   return after.bingo.flatMap((t): News[] => {
@@ -17,7 +17,6 @@ export function bingos(before: State, after: State): News[] {
     if (!o || !b) return [];
     if (t.bonus && !o.bonus) return [{ id: t.id, name: who(b), kind: 'bonus', word: b.bonus! }];
     if (t.fullRank && !o.fullRank) return [{ id: t.id, name: who(b), kind: 'full', word: t.fullWord! }];
-    if (t.lineRank && !o.lineRank) return [{ id: t.id, name: who(b), kind: 'line', word: t.lineWord! }];
     return [];
   });
 }

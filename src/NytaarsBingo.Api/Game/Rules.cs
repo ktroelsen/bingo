@@ -3,13 +3,11 @@ namespace NytaarsBingo.Api.Game;
 /// <summary>Where a word fell. At: its place in the speech (or in the order of the calls).</summary>
 public record Hit(int At, int Count, string? Quote);
 
-/// <summary>Rank 1 is best; equal boards share it. LastWord: the word that brought it to this many. High: the highest number that has fallen, null when none has. LineRank/FullRank: bingo only, null until reached.</summary>
-public record Standing(string Id, int Rank, int Hits, int Points, int? LineRank, int? FullRank, string? LineWord, string? FullWord, string? LastWord, int? High, bool Bonus = false);
+/// <summary>Rank 1 is best; equal boards share it. LastWord: the word that brought it to this many. High: the highest number that has fallen, null when none has. FullRank: bingo only, null until reached.</summary>
+public record Standing(string Id, int Rank, int Hits, int Points, int? FullRank, string? FullWord, string? LastWord, int? High, bool Bonus = false);
 
 public static class Rules
 {
-    /// <summary>Bingo: a 3×3 board with the bonus word in the middle, which a row does not need, so row 2 has two words.</summary>
-    public static readonly int[][] Lines = [[0, 1, 2], [3, 4], [5, 6, 7]];
     const double BingoMaxOdds = 1.5;
 
     // Points boards all have the same mix, so they are equally good: how many, from which odds.
@@ -118,32 +116,21 @@ public static class Rules
     {
         var rows = boards.Select(b =>
         {
-            // When a set of places was complete: the last of its words to fall; null when one is missing.
-            (int At, string Word)? Done(IEnumerable<int> places)
-            {
-                var ws = places.Select(i => b.Words[i]).ToList();
-                if (!ws.All(hits.ContainsKey)) return null;
-                var last = ws.MaxBy(w => hits[w].At)!;
-                return (hits[last].At, last);
-            }
-            var line = Lines.Select(Done).Where(x => x is not null).OrderBy(x => x!.Value.At).FirstOrDefault();
             var last = b.Words.Where(hits.ContainsKey).MaxBy(w => hits[w].At);
             var lastAt = last is null ? -1 : hits[last].At;
-            var full = Done(Enumerable.Range(0, b.Words.Count));
             var count = b.Words.Count(hits.ContainsKey);
+            var full = count == b.Words.Count;
             var bonusAt = b.Bonus is { } x && hits.TryGetValue(x, out var h) ? h.At : int.MaxValue;
             var high = High(b, hits, int.MaxValue);
-            return (Board: b, Line: line, Full: full, Hits: count, Last: last, High: high, Bonus: bonusAt < int.MaxValue,
+            return (Board: b, Full: full, Hits: count, Last: last, High: high, Bonus: bonusAt < int.MaxValue,
                 // The bonus word beats everything, then the first full board, then most words. The highest number said settles
                 // a tie; who got there first counts only for a full board, or when even that is equal.
-                Key: (bonusAt < int.MaxValue ? (0, 0) : (1, full?.At ?? int.MaxValue), -count, high, lastAt),
-                LineKey: line is { } l ? (l.At, High(b, hits, l.At)) : Never,
-                FullKey: full is { } f ? (f.At, High(b, hits, f.At)) : Never);
+                Key: (bonusAt < int.MaxValue ? (0, 0) : (1, full ? lastAt : int.MaxValue), -count, high, lastAt),
+                FullKey: full ? (lastAt, High(b, hits, lastAt)) : Never);
         }).ToList();
         return [.. rows.Select(r => new Standing(r.Board.Id, 1 + rows.Count(o => o.Key.CompareTo(r.Key) < 0), r.Hits, 0,
-                r.Line is null ? null : 1 + rows.Count(o => o.LineKey.CompareTo(r.LineKey) < 0),
-                r.Full is null ? null : 1 + rows.Count(o => o.FullKey.CompareTo(r.FullKey) < 0),
-                r.Line?.Word, r.Full?.Word, r.Last, Highest(r.Board, hits), r.Bonus))
+                !r.Full ? null : 1 + rows.Count(o => o.FullKey.CompareTo(r.FullKey) < 0),
+                r.Full ? r.Last : null, r.Last, Highest(r.Board, hits), r.Bonus))
             .OrderBy(s => s.Rank)];
     }
 
@@ -157,7 +144,7 @@ public static class Rules
             High: High(b, hits, int.MaxValue),
             Off: danmark is { } d ? b.Danmark is { } guess ? Math.Abs(guess - d) : int.MaxValue : 0)).ToList();
         return [.. rows.Select(r => new Standing(r.Board.Id,
-                1 + rows.Count(o => o.Points > r.Points || (o.Points == r.Points && (o.Off < r.Off || (o.Off == r.Off && string.CompareOrdinal(o.High, r.High) < 0)))), r.Hits, r.Points, null, null, null, null, null, Highest(r.Board, hits)))
+                1 + rows.Count(o => o.Points > r.Points || (o.Points == r.Points && (o.Off < r.Off || (o.Off == r.Off && string.CompareOrdinal(o.High, r.High) < 0)))), r.Hits, r.Points, null, null, null, Highest(r.Board, hits)))
             .OrderBy(s => s.Rank)];
     }
 }

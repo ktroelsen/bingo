@@ -18,7 +18,7 @@ export default function BoardPage() {
       <Link to="/plader" className="mb-3 inline-flex items-center gap-1 py-1 text-sm font-semibold text-muted"><ArrowLeft className="h-4 w-4" /> Alle plader</Link>
       <PageHeader title={b.name ?? `Plade ${b.id}`} sub={`${b.kind === 'Bingo' ? 'Bingo' : 'Pointspil'}, plade ${b.id}: ${t.hits} af ${b.words.length} ord${b.kind === 'Points' ? `, ${t.points} point` : ''}`} />
       <BoardGrid board={b} state={s} />
-      {b.bonus && <p className="mt-3 text-sm text-muted">Siger kongen bonusordet i midten, vinder pladen med det samme. Det tæller ikke med til række eller fuld plade.</p>}
+      {b.bonus && <p className="mt-3 text-sm text-muted">Siger kongen bonusordet i midten, vinder pladen med det samme. Det tæller ikke med til fuld plade.</p>}
       <Edit key={b.id} b={b} />
     </>
   );

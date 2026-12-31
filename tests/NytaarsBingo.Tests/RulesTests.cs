@@ -62,8 +62,6 @@ public class RulesTests
         Assert.Equal((1, 1, 3, null), (t["first"].FullRank, t["tie"].FullRank, t["late"].FullRank, t["short"].FullRank));
         Assert.Equal((1, 1, 3, 4), (t["first"].Rank, t["tie"].Rank, t["late"].Rank, t["short"].Rank));
         Assert.Equal("Australien", t["first"].FullWord);
-        // Row 1 of three boards is complete at "Verden", with the same three words said. "tie" needs its middle row.
-        Assert.Equal((1, 1, 1, 4), (t["first"].LineRank, t["late"].LineRank, t["short"].LineRank, t["tie"].LineRank));
     }
 
     [Fact]
