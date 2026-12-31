@@ -62,12 +62,12 @@ public class RulesTests
         Assert.Equal((1, 1, 3, null), (t["first"].FullRank, t["tie"].FullRank, t["late"].FullRank, t["short"].FullRank));
         Assert.Equal((1, 1, 3, 4), (t["first"].Rank, t["tie"].Rank, t["late"].Rank, t["short"].Rank));
         Assert.Equal("Australien", t["first"].FullWord);
-        // Row 1 of three boards is complete at "Verden"; the smallest number they missed then settles it. "tie" needs its middle row.
-        Assert.Equal((3, 2, 1, 4), (t["first"].LineRank, t["late"].LineRank, t["short"].LineRank, t["tie"].LineRank));
+        // Row 1 of three boards is complete at "Verden", with the same three words said. "tie" needs its middle row.
+        Assert.Equal((1, 1, 1, 4), (t["first"].LineRank, t["late"].LineRank, t["short"].LineRank, t["tie"].LineRank));
     }
 
     [Fact]
-    public void The_bonus_word_wins_outright_and_the_smallest_number_left_settles_it_between_two()
+    public void The_bonus_word_wins_outright_and_the_lowest_number_settles_it_between_two()
     {
         var g = new GameDoc
         {
@@ -76,41 +76,38 @@ public class RulesTests
         };
         (g.Boards[1].Bonus, g.Boards[2].Bonus) = ("Dolly Parton", "Skibidi");
         foreach (var b in g.Boards.Skip(1)) b.Words = ["Soldater", "NATO", "EU", "Mor", "Far", "Norge", "Jord/-en", "Skole/-r"];
-        g.Boards[1].Words[0] = "Johnny Reimar";
         var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
-        // "later" misses a smaller number than "sooner" does, and that counts before who was first.
+        // Dolly Parton is likelier than Skibidi, and that counts before who was first.
         Assert.Equal([("later", 1), ("sooner", 2), ("full", 3)], t.Select(s => (s.Id, s.Rank)));
         Assert.Equal((true, false, 1), (t[0].Bonus, t[2].Bonus, t[2].FullRank));
     }
 
     [Fact]
-    public void Every_word_has_its_own_chance_and_the_smallest_one_left_settles_a_tie()
+    public void Every_word_has_its_own_number_and_the_lowest_one_said_settles_a_tie()
     {
-        Assert.Equal(Enumerable.Range(1, 413), Words.All.Select(w => w.Chance).Order());
-        Assert.All(Words.All.Zip(Words.All.Skip(1)), p => Assert.True(p.First.Odds <= p.Second.Odds && p.First.Chance > p.Second.Chance));
+        Assert.Equal(Enumerable.Range(1, 413), Words.All.Select(w => w.Chance));
+        Assert.All(Words.All.Zip(Words.All.Skip(1)), p => Assert.True(p.First.Odds <= p.Second.Odds)); // 1 is the likeliest
+        Board B(string id, params string[] said) => new() { Id = id, Kind = Kind.Bingo, Words = [.. said, "NATO", "EU", "Mor", "Far", "Norge", "Soldater"] };
         var g = new GameDoc
         {
-            Boards = [Bingo("wild", 0, 1, 2, 3, 4, 5, 6, 8), Bingo("near", 0, 1, 2, 3, 4, 5, 6, 7), Bingo("full", 0, 1, 2, 3, 4, 5, 6, 6), Bingo("full2", 0, 1, 2, 3, 4, 5, 6, 6)],
-            Speech = new() { Text = "Grønland Europa Verden Børn Unge Isabella Ukraine" },
+            Boards = [B("c", "Børn", "Isabella"), B("b", "Grønland", "Isabella"), B("a", "Grønland", "Børn"), B("none", "Kina", "Skibidi")],
+            Speech = new() { Text = "Isabella Børn Grønland" },
         };
-        (g.Boards[2].Bonus, g.Boards[3].Bonus) = ("Johnny Reimar", "Kina"); // all eight said: only the bonus is left
         var t = Rules.Table(g, Kind.Bingo, Rules.Hits(g));
-        Assert.Equal([("full", 1), ("full2", 2), ("wild", 3), ("near", 4)], t.Select(s => (s.Id, s.Rank)));
-        Assert.Equal(("Ukraine", Words.Find("Soldater")!.Chance), (t[2].LastWord, t[2].Low));
-        Assert.Equal((1, 2), (t[0].FullRank, t[1].FullRank));
+        // The same lowest number: then the next lowest.
+        Assert.Equal([("a", 1), ("b", 2), ("c", 3), ("none", 4)], t.Select(s => (s.Id, s.Rank)));
+        Assert.Equal([Words.Find("Grønland")!.Chance, Words.Find("Grønland")!.Chance, Words.Find("Børn")!.Chance, null], t.Select(s => s.Low));
     }
 
     [Fact]
-    public void The_first_full_board_wins_but_short_of_that_the_smallest_number_does()
+    public void The_first_full_board_wins_but_short_of_that_the_lowest_number_does()
     {
         var g = new GameDoc
         {
-            Boards = [Bingo("early", 0, 1, 2, 3, 4, 5, 6, 8), Bingo("late", 0, 1, 2, 3, 4, 5, 7, 6), Bingo("second", 0, 1, 2, 3, 4, 5, 6, 7), Bingo("first", 0, 1, 2, 3, 4, 5, 6, 6)],
-            Speech = new() { Text = "Grønland Europa Verden Børn Unge Isabella Ukraine Australien" },
+            Boards = [Bingo("early", 0, 1, 2, 3, 4, 5, 6, 8), Bingo("late", 0, 1, 2, 3, 4, 5, 7, 8), Bingo("second", 0, 1, 2, 3, 4, 5, 6, 7), Bingo("first", 1, 2, 3, 4, 5, 6, 1, 1)],
+            Speech = new() { Text = "Kina Grønland Europa Verden Børn Unge Isabella Ukraine Australien" },
         };
-        g.Boards[0].Words[7] = "Politi/-et"; // likelier than Soldater, which "late" misses
-        g.Boards[1].Words[7] = "Soldater";
-        (g.Boards[2].Bonus, g.Boards[3].Bonus) = ("Johnny Reimar", "Kina"); // the smaller number is no help to the later one
+        g.Boards[0].Words[0] = "Kina"; // so "early" has not the lowest number, Grønland, and nor has "first"
         Assert.Equal([("first", 1), ("second", 2), ("late", 3), ("early", 4)], Rules.Table(g, Kind.Bingo, Rules.Hits(g)).Select(s => (s.Id, s.Rank)));
     }
 

@@ -36,7 +36,7 @@ export default function BoardGrid({ board, state }: { board: Board; state: State
   );
 }
 
-/** The word's chance: just the number, down in the corner. */
+/** The word's number, 1 for the likeliest, down in the corner. */
 function Chance({ n }: { n?: number }) {
-  return <span title="Chance" className="absolute right-1.5 bottom-0.5 text-[0.7rem] leading-4 font-normal opacity-75 num">{n}</span>;
+  return <span title="1 er det mest sandsynlige ord" className="absolute right-1.5 bottom-0.5 text-[0.7rem] leading-4 font-normal opacity-75 num">{n}</span>;
 }

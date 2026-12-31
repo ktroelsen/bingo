@@ -10,7 +10,7 @@ public partial record Word(string Text, double Odds)
     public string[] Forms { get; } = FormsOf(Text);
     public int Points { get; } = Math.Clamp((int)Math.Round(Odds, MidpointRounding.AwayFromZero), 1, 25);
 
-    /// <summary>Its own number from 1 (the wildest) to the number of words (the surest), by the odds. Settles ties.</summary>
+    /// <summary>Its own number from 1 (the likeliest) to the number of words (the wildest), by the odds. Settles ties.</summary>
     public int Chance { get; init; }
 
     static string[] FormsOf(string text)
@@ -44,7 +44,7 @@ public static class Words
         using var s = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Seed.words.tsv")!);
         return [.. s.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r').Split('\t'))
             // The file is sorted by odds; equal odds keep its order, so every word has a number of its own.
-            .Reverse().Select((p, i) => new Word(p[0], double.Parse(p[1], CultureInfo.InvariantCulture)) { Chance = i + 1 }).Reverse()];
+            .Select((p, i) => new Word(p[0], double.Parse(p[1], CultureInfo.InvariantCulture)) { Chance = i + 1 })];
     }
 
     /// <summary>Saying one also says the other ("Kong Harald" and "Harald"), so they never share a board.</summary>

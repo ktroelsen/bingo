@@ -41,7 +41,7 @@ function draw(pdf: jsPDF, c: Look, b: Board, info: Map<string, Word>, y0: number
   const rows = bingo ? 3 : 4, top = y0 + 43.5, bottom = y0 + HALF - (bingo ? 13 : 19);
   const w = (W - 2 * M) / 3, h = (bottom - top) / rows;
   const cells: (string | null)[] = bingo ? [...b.words.slice(0, 4), null, ...b.words.slice(4)] : b.words;
-  // The chance: just the number, right down in the corner.
+  // The number (1 is the likeliest word): just that, right down in the corner.
   const corner = (chance: number | undefined, right: number, base: number) => pdf.setFontSize(8).text(`${chance ?? ''}`, right, base, { align: 'right' });
   cells.forEach((word, i) => {
     const x = M + (i % 3) * w, y = top + Math.floor(i / 3) * h;
@@ -70,8 +70,8 @@ function draw(pdf: jsPDF, c: Look, b: Board, info: Map<string, Word>, y0: number
     pdf.text(`Joker (tæller dobbelt): ${b.joker ?? '____________________'}`, M, bottom + 5.5);
     pdf.text(`Han siger Danmark/-s ${b.danmark ?? '_____'} gange`, W - M, bottom + 5.5, { align: 'right' });
   }
-  const note = bingo ? 'Først med fuld plade vinder (midten tæller ikke med). Bonusordet vinder også. Uafgjort: mindste tal, der ikke er krydset af, vinder.'
-    : 'Kryds af, og læg pointene sammen. Skriv joker og gæt før talen. Uafgjort: bedste gæt, så mindste tal, der ikke er krydset af.';
+  const note = bingo ? 'Først med fuld plade vinder (midten tæller ikke med). Bonusordet vinder også. Uafgjort: laveste tal, der er krydset af, vinder.'
+    : 'Kryds af, og læg pointene sammen. Skriv joker og gæt før talen. Uafgjort: bedste gæt, så laveste tal, der er krydset af.';
   pdf.setTextColor(c.muted).setFontSize(9);
   pdf.setFontSize(Math.min(9, 9 * (W - 2 * M) / pdf.getTextWidth(note))).text(note, M, bottom + (bingo ? 5 : 11)); // never past the edge
 }
