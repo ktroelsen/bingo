@@ -20,6 +20,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new JsonDoc<GameDoc>(Path.Combine(dataDir, "game.json")));
 builder.Services.AddSingleton<Sync>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Sync>());
+builder.Services.AddSingleton<IClaude, ClaudeApi>();
+builder.Services.AddSingleton<Finder>();
 builder.Services.AddHttpClient("sources", c =>
 {
     c.Timeout = TimeSpan.FromSeconds(20);

@@ -65,12 +65,17 @@ jobs:
         shell: pwsh
         env:
           ADMIN_CODE: ${{ secrets.ADMIN_CODE }}
+          CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
         run: |
           if (-not $env:ADMIN_CODE) {
             Write-Warning "ADMIN_CODE secret not set; nobody can be admin in production."
           }
+          if (-not $env:CLAUDE_API_KEY) {
+            Write-Warning "CLAUDE_API_KEY secret not set; Claude cannot search for the speech."
+          }
           @{
             Admin = @{ Code = $env:ADMIN_CODE }
+            Claude = @{ ApiKey = $env:CLAUDE_API_KEY }
           } | ConvertTo-Json -Depth 5 | Set-Content publish/appsettings.Production.json -Encoding utf8
 
       # Synkronisér publish/ til IIS-sitets rod via Web Deploy. AppOffline stopper appen så

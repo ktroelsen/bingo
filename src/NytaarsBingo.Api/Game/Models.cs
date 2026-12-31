@@ -14,6 +14,9 @@ public class GameDoc
     public Speech? Speech { get; set; }
     public DateTimeOffset? CheckedAt { get; set; }
     public string? CheckError { get; set; }
+    /// <summary>Set while Claude is searching for the speech; the error is why the last search gave nothing.</summary>
+    public DateTimeOffset? ClaudeSince { get; set; }
+    public string? ClaudeError { get; set; }
 }
 
 public class Board

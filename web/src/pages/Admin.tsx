@@ -38,7 +38,8 @@ function useRun() {
     setBusy(true); setMsg(null);
     try {
       const s = await change(path, init);
-      setMsg({ ok: true, text: typeof done === 'string' ? done : done(s) });
+      const text = typeof done === 'string' ? done : done(s);
+      if (text) setMsg({ ok: true, text });
       return true;
     } catch (err) { setMsg({ ok: false, text: errorMessage(err) }); return false; } finally { setBusy(false); }
   }
@@ -95,15 +96,20 @@ function SpeechTools() {
     <section className="card p-5">
       <h2 className="mb-3 text-xl font-bold">Talens tekst</h2>
       <p className="mb-3 text-sm text-muted">
-        {s.speech ? `${s.speech.rehearsal ? 'Generalprøve med' : 'Hentet:'} talen fra ${s.speech.year}, kl. ${time(s.speech.at)}.`
+        {s.speech ? `${s.speech.rehearsal ? 'Generalprøve med' : 'Hentet:'} talen fra ${s.speech.year}, kl. ${time(s.speech.at)}, fra ${s.speech.url ? new URL(s.speech.url).hostname.replace(/^www\./, '') : 'indsat tekst'}. Henter du igen, regnes alt om.`
           : `Hentes af sig selv hvert minut fra kl. ${time(s.startsAt)}.${s.checkError ? ` ${s.checkError}` : ''}`}
       </p>
       <div className="flex flex-wrap gap-2">
-        {s.locked && <button disabled={busy} onClick={() => void run('/api/speech/fetch', { method: 'POST', json: { rehearsal: false } }, 'Talen er hentet.')} className="btn-quiet">Hent talen nu</button>}
+        <button disabled={busy} onClick={() => void run('/api/speech/fetch', { method: 'POST', json: { rehearsal: false } }, 'Talen er hentet, og alt er regnet om.')} className="btn-quiet">Hent fra kongehuset.dk nu</button>
+        {(s.locked || !real) && <button disabled={busy || s.claude.busy || !s.claude.ready} onClick={() => void run('/api/speech/claude', { method: 'POST' }, '')} className="btn-quiet">
+          {s.claude.busy ? 'Claude leder…' : s.locked ? 'Lad Claude lede på nettet' : `Prøv Claude med talen fra ${new Date(s.startsAt).getFullYear() - 1}`}</button>}
         {!s.locked && !real && <button disabled={busy} onClick={() => void run('/api/speech/fetch', { method: 'POST', json: { rehearsal: true } }, 'Generalprøven kører. Se stillingen.')} className="btn-quiet">Generalprøve med sidste års tale</button>}
         {s.speech && <button disabled={busy} onClick={() => { if (!real || confirm('Fjern talen? Så gælder de ord, du har trykket på, igen.')) void run('/api/speech', { method: 'DELETE' }, 'Teksten er fjernet.'); }} className="btn-quiet">{real ? 'Fjern teksten' : 'Slut generalprøven'}</button>}
       </div>
-      {s.locked && !real && (
+      {s.claude.busy && <p role="status" className="mt-3 text-sm">Claude leder efter talen. Det tager typisk et par minutter, og resultatet kommer af sig selv.</p>}
+      {s.claude.error && !s.claude.busy && <p role="alert" className="mt-3 text-sm text-danger">{s.claude.error}</p>}
+      {!s.claude.ready && <p className="mt-3 text-sm text-muted">Claude kan først lede, når CLAUDE_API_KEY er lagt i GitHub.</p>}
+      {s.locked && (
         <div className="mt-4">
           <label className="text-sm font-semibold">Eller sæt hele talen ind her
             <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} className="field mt-1 font-normal" />

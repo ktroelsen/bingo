@@ -8,6 +8,7 @@ Push til `main` → CI → grøn → `deploy.yml` bygger og synkroniserer med We
 |---|---|
 | `SIMPLY_WEBDEPLOY_USERNAME`, `SIMPLY_WEBDEPLOY_PASSWORD` | Web Deploy-login |
 | `ADMIN_CODE` | Admin i appen (kun tal er nemmest på telefonen) |
+| `CLAUDE_API_KEY` | Valgfri. Lader admin bede Claude lede efter talen på nettet, hvis kongehuset.dk er længe om det |
 
 ## Røgtest
 

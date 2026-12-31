@@ -63,4 +63,6 @@ export type State = {
   version: number; startsAt: string; locked: boolean; boards: Board[]; words: Word[]; bingo: Standing[]; points: Standing[];
   speech: { year: number; url: string | null; at: string; rehearsal: boolean; danmark: number } | null;
   checkedAt: string | null; checkError: string | null;
+  /** ready: the server has a key. */
+  claude: { ready: boolean; busy: boolean; error: string | null };
 };

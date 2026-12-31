@@ -74,13 +74,27 @@ public class Sync(IHttpClientFactory http, JsonDoc<GameDoc> doc, IConfiguration 
 
     public Task SetAsync(string text, int year, string? url, CancellationToken ct) => doc.UpdateAsync(g =>
     {
+        Put(g, text, year, url);
+        g.Version++;
+        return 0;
+    }, ct);
+
+    /// <summary>Everything is worked out from the text whenever it is shown, so a new one settles the game afresh.</summary>
+    public void Put(GameDoc g, string text, int year, string? url)
+    {
         var now = clock.GetUtcNow();
         g.Speech = new() { Text = text, Year = year, Url = url, At = now, Rehearsal = year != Year };
         g.CheckedAt = now;
         g.CheckError = null;
-        g.Version++;
-        return 0;
-    }, ct);
+        g.ClaudeError = null;
+    }
+
+    /// <summary>An earlier year's speech, to compare with; null if it cannot be had just now.</summary>
+    public async Task<string?> TextOfAsync(int year, CancellationToken ct)
+    {
+        try { return await GetAsync(string.Format(config["Speech:Page"]!, year), ct) is { } html ? SpeechPage.Parse(html) : null; }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested)) { return null; }
+    }
 
     async Task<string?> GetAsync(string url, CancellationToken ct)
     {

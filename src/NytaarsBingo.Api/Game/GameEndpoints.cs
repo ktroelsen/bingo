@@ -6,7 +6,9 @@ namespace NytaarsBingo.Api.Game;
 public record WordView(string Text, int Points, int Chance, Hit? Hit);
 public record SpeechView(int Year, string? Url, DateTimeOffset At, bool Rehearsal, int Danmark);
 public record StateView(int Version, DateTimeOffset StartsAt, bool Locked, List<Board> Boards, List<WordView> Words,
-    List<Standing> Bingo, List<Standing> Points, SpeechView? Speech, DateTimeOffset? CheckedAt, string? CheckError);
+    List<Standing> Bingo, List<Standing> Points, SpeechView? Speech, DateTimeOffset? CheckedAt, string? CheckError, ClaudeView Claude);
+/// <summary>Ready: there is a key on the server.</summary>
+public record ClaudeView(bool Ready, bool Busy, string? Error);
 
 public record NewBoards(Kind Kind, int Count, List<string>? Names);
 public record BoardEdit(string? Name, string? Joker, int? Danmark);
@@ -18,14 +20,15 @@ public static class GameEndpoints
 {
     const int MaxBoards = 100;
 
-    static StateView View(GameDoc g, Sync sync)
+    static StateView View(GameDoc g, Sync sync, Finder finder)
     {
         var hits = Rules.Hits(g);
         var words = Rules.InPlay(g).Select(Words.Find).OfType<Word>()
             .Select(w => new WordView(w.Text, w.Points, w.Chance, hits.GetValueOrDefault(w.Text))).ToList();
         return new(g.Version, sync.StartsAt, sync.Started, [.. g.Boards.OrderBy(b => b.Kind).ThenBy(b => b.No)], words,
             Rules.Table(g, Kind.Bingo, hits), Rules.Table(g, Kind.Points, hits),
-            g.Speech is { } s ? new(s.Year, s.Url, s.At, s.Rehearsal, Rules.DanmarkCount(g)!.Value) : null, g.CheckedAt, g.CheckError);
+            g.Speech is { } s ? new(s.Year, s.Url, s.At, s.Rehearsal, Rules.DanmarkCount(g)!.Value) : null, g.CheckedAt, g.CheckError,
+            new(finder.Configured, finder.Busy(g), g.ClaudeError));
     }
 
     static IResult Bad(string text) => Results.Problem(text, statusCode: 400);
@@ -35,17 +38,17 @@ public static class GameEndpoints
         var api = app.MapGroup("/api").RequireAuthorization();
         var admin = app.MapGroup("/api").RequireAuthorization(AuthEndpoints.AdminPolicy);
 
-        api.MapGet("/state", async (HttpContext http, JsonDoc<GameDoc> doc, Sync sync, CancellationToken ct) =>
+        api.MapGet("/state", async (HttpContext http, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
         {
             var g = await doc.ReadAsync(ct);
             var etag = $"\"{g.Version}-{(sync.Started ? 1 : 0)}\""; // the lock alone is news
             http.Response.Headers.ETag = etag;
             http.Response.Headers.CacheControl = "no-cache";
-            return http.Request.Headers.IfNoneMatch == etag ? Results.StatusCode(304) : Results.Ok(View(g, sync));
+            return http.Request.Headers.IfNoneMatch == etag ? Results.StatusCode(304) : Results.Ok(View(g, sync, finder));
         });
 
         // A change that answers the new state; the change returns why not, or null.
-        static async Task<IResult> Change(JsonDoc<GameDoc> doc, Sync sync, Func<GameDoc, string?> change, CancellationToken ct)
+        static async Task<IResult> Change(JsonDoc<GameDoc> doc, Sync sync, Finder finder, Func<GameDoc, string?> change, CancellationToken ct)
         {
             var (error, g) = await doc.UpdateAsync(g =>
             {
@@ -53,11 +56,11 @@ public static class GameEndpoints
                 if (error is null) g.Version++;
                 return (error, g);
             }, ct);
-            return error is null ? Results.Ok(View(g, sync)) : Bad(error);
+            return error is null ? Results.Ok(View(g, sync, finder)) : Bad(error);
         }
 
         // Anyone may fill in a board (a paper board's owner has no phone at hand) – until he starts speaking.
-        api.MapPut("/boards/{id}", (string id, BoardEdit e, JsonDoc<GameDoc> doc, Sync sync, HttpContext http, CancellationToken ct) => Change(doc, sync, g =>
+        api.MapPut("/boards/{id}", (string id, BoardEdit e, JsonDoc<GameDoc> doc, Sync sync, Finder finder, HttpContext http, CancellationToken ct) => Change(doc, sync, finder, g =>
         {
             if (g.Boards.Find(b => b.Id == id) is not { } b) return "Pladen findes ikke længere.";
             var name = Rules.CleanName(e.Name);
@@ -72,7 +75,7 @@ public static class GameEndpoints
             return null;
         }, ct));
 
-        admin.MapPost("/boards", (NewBoards n, JsonDoc<GameDoc> doc, Sync sync, CancellationToken ct) => Change(doc, sync, g =>
+        admin.MapPost("/boards", (NewBoards n, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) => Change(doc, sync, finder, g =>
         {
             var names = (n.Names ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(Rules.CleanName).ToList();
             if (names.Contains(null)) return "Hvert navn må højst være 30 tegn.";
@@ -93,13 +96,13 @@ public static class GameEndpoints
             return null;
         }, ct));
 
-        admin.MapDelete("/boards/{id}", (string id, JsonDoc<GameDoc> doc, Sync sync, CancellationToken ct) =>
-            Change(doc, sync, g => g.Boards.RemoveAll(b => b.Id == id) > 0 ? null : "Pladen findes ikke længere.", ct));
+        admin.MapDelete("/boards/{id}", (string id, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
+            Change(doc, sync, finder, g => g.Boards.RemoveAll(b => b.Id == id) > 0 ? null : "Pladen findes ikke længere.", ct));
 
-        admin.MapDelete("/boards", (Kind kind, JsonDoc<GameDoc> doc, Sync sync, CancellationToken ct) =>
-            Change(doc, sync, g => { g.Boards.RemoveAll(b => b.Kind == kind); return null; }, ct));
+        admin.MapDelete("/boards", (Kind kind, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
+            Change(doc, sync, finder, g => { g.Boards.RemoveAll(b => b.Kind == kind); return null; }, ct));
 
-        admin.MapPost("/calls", (CallRequest c, JsonDoc<GameDoc> doc, Sync sync, TimeProvider clock, CancellationToken ct) => Change(doc, sync, g =>
+        admin.MapPost("/calls", (CallRequest c, JsonDoc<GameDoc> doc, Sync sync, Finder finder, TimeProvider clock, CancellationToken ct) => Change(doc, sync, finder, g =>
         {
             if (g.Speech is not null) return "Teksten er hentet, så den afgør ordene nu.";
             if (Words.Find(c.Word) is null) return "Ordet er ikke med i spillet.";
@@ -109,26 +112,44 @@ public static class GameEndpoints
             return null;
         }, ct));
 
-        admin.MapDelete("/calls", (JsonDoc<GameDoc> doc, Sync sync, CancellationToken ct) =>
-            Change(doc, sync, g => { g.Calls.Clear(); return null; }, ct));
+        admin.MapDelete("/calls", (JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
+            Change(doc, sync, finder, g => { g.Calls.Clear(); return null; }, ct));
 
         // Now, instead of at the next minute – or last year's speech, as a rehearsal.
-        admin.MapPost("/speech/fetch", async (FetchRequest f, JsonDoc<GameDoc> doc, Sync sync, CancellationToken ct) =>
+        admin.MapPost("/speech/fetch", async (FetchRequest f, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
         {
             if (f.Rehearsal && (await doc.ReadAsync(ct)).Speech is { Rehearsal: false }) return Bad("Årets tale er allerede hentet.");
             var error = await sync.FetchAsync(f.Rehearsal ? sync.Year - 1 : sync.Year, ct);
-            return error is null ? Results.Ok(View(await doc.ReadAsync(ct), sync)) : Bad(error);
+            return error is null ? Results.Ok(View(await doc.ReadAsync(ct), sync, finder)) : Bad(error);
         });
 
-        admin.MapPost("/speech", async (PasteRequest p, JsonDoc<GameDoc> doc, Sync sync, CancellationToken ct) =>
+        // For when kongehuset.dk is slow: Claude searches in the background, and the page polls. Before he starts it looks for last year's.
+        admin.MapPost("/speech/claude", async (JsonDoc<GameDoc> doc, Sync sync, Finder finder, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (!finder.Configured) return Bad("Det kræver CLAUDE_API_KEY på serveren.");
+            var (year, since) = (sync.Started ? sync.Year : sync.Year - 1, clock.GetUtcNow());
+            var started = false;
+            var res = await Change(doc, sync, finder, g =>
+            {
+                if (finder.Busy(g)) return "Claude leder allerede.";
+                if (!sync.Started && g.Speech is { Rehearsal: false }) return "Årets tale er allerede hentet.";
+                (g.ClaudeSince, g.ClaudeError) = (since, null);
+                started = true;
+                return null;
+            }, ct);
+            if (started) finder.Start(year, since);
+            return res;
+        });
+
+        admin.MapPost("/speech", async (PasteRequest p, JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
         {
             var text = p.Text?.Trim() ?? "";
             if (text.Length > 100_000 || !SpeechPage.LooksWhole(text)) return Bad("Det ligner ikke hele talen. Kopiér det hele, til og med “Gud bevare Danmark”.");
             await sync.SetAsync(text, sync.Year, null, ct);
-            return Results.Ok(View(await doc.ReadAsync(ct), sync));
+            return Results.Ok(View(await doc.ReadAsync(ct), sync, finder));
         });
 
-        admin.MapDelete("/speech", (JsonDoc<GameDoc> doc, Sync sync, CancellationToken ct) =>
-            Change(doc, sync, g => { g.Speech = null; return null; }, ct));
+        admin.MapDelete("/speech", (JsonDoc<GameDoc> doc, Sync sync, Finder finder, CancellationToken ct) =>
+            Change(doc, sync, finder, g => { g.Speech = null; return null; }, ct));
     }
 }

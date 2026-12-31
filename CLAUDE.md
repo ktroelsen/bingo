@@ -6,7 +6,7 @@
 - UI-tekster er på dansk; kode og kommentarer på engelsk. Ruter: `/` (stilling), `/plader`, `/plade/:id`, `/ord`, `/admin`.
 - Ingen database: alt er `App_Data/game.json` (`JsonDoc<GameDoc>`). `Version` tælles op ved ændringer; ETag på `GET /api/state` er version + om talen er begyndt.
 - `Seed/words.tsv` er ordene og deres odds. "Krig/-en" tæller som "krig" og "krigen", ellers kun den præcise form (`Word.Regex`). Point er oddsene afrundet, højst 25. Chancetallet (1–413, `Word.Chance`) er ordets plads i filen og afgør uafgjort; filen skal være sorteret efter odds. `Rules` er det eneste sted, der kender lodtrækning, rækkefølge og point.
-- `Sync` leder efter talen på kongehuset.dk hvert minut fra `Speech:StartsAt`, til den er der. `SpeechPage.Parse` tager kun talens afsnit og kræver "Gud bevare Danmark". Når teksten er der, gælder den i stedet for admins tryk. En generalprøve (sidste års tale) ryddes, når talen begynder.
+- `Sync` leder efter talen på kongehuset.dk hvert minut fra `Speech:StartsAt`, til den er der. `SpeechPage.Parse` tager kun talens afsnit og kræver "Gud bevare Danmark". Når teksten er der, gælder den i stedet for admins tryk. `Finder` er admins knap til at lade Claude lede på nettet (nøglen er `Claude:ApiKey`): Claude peger kun på siden og de første ord, og serveren klipper selv teksten ud af den side, Claude åbnede. En generalprøve (sidste års tale) ryddes, når talen begynder.
 - Commit aldrig en hel tale; testene bruger en opdigtet side.
 - Typerne i `web/src/api.ts` er en håndskrevet spejling af modellerne i `Game/`.
 - Farver er tokens i `web/src/index.css`. Bump `CACHE` i `web/public/sw.js`, når shell-filerne ændres.
