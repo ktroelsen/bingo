@@ -1,0 +1,42 @@
+name: Diagnose
+on:
+  push:
+    branches: [diagnose]
+jobs:
+  diagnose:
+    runs-on: windows-latest
+    environment: Production
+    env:
+      SITE: bingo.kaspert.dk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/NytaarsBingo.Api/NytaarsBingo.Api.csproj -c Release -r win-x86 --self-contained -o publish
+      - name: Start it here
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$PWD\publish\NytaarsBingo.Api.exe" -ArgumentList '--urls','http://localhost:5999' -WorkingDirectory "$PWD\publish" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Start-Sleep 8
+          try { (Invoke-WebRequest http://localhost:5999/api/health).Content } catch { "$_" }
+          "exited: $($p.HasExited)"; Get-Content out.txt, err.txt
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id }
+      - name: Turn on the server's log and fetch it
+        shell: pwsh
+        env:
+          U: ${{ secrets.SIMPLY_WEBDEPLOY_USERNAME }}
+          P: ${{ secrets.SIMPLY_WEBDEPLOY_PASSWORD }}
+        run: |
+          $ms = "${env:ProgramFiles}\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          if (-not (Test-Path $ms)) { $ms = "${env:ProgramFiles(x86)}\IIS\Microsoft Web Deploy V3\msdeploy.exe" }
+          $remote = "computerName=https://$($env:SITE):8172/msdeploy.axd?site=$($env:SITE),userName=$($env:U),password=$($env:P),authType=Basic"
+          (Get-Content publish/web.config -Raw).Replace('stdoutLogEnabled="false"','stdoutLogEnabled="true"') | Set-Content web.on.config
+          Get-Content web.on.config
+          & $ms -verb:sync "-source:contentPath=$PWD\web.on.config" "-dest:contentPath=$($env:SITE)/web.config,$remote" -allowUntrusted
+          Start-Sleep 5
+          1..2 | % { try { (Invoke-WebRequest "https://$($env:SITE)/api/health" -UserAgent 'Mozilla/5.0').StatusCode } catch { "$($_.Exception.Message)" }; Start-Sleep 4 }
+          & $ms -verb:dump "-source:contentPath=$($env:SITE),$remote" -allowUntrusted | Select-String -NotMatch '\.dll$|wwwroot'
+          & $ms -verb:sync "-source:contentPath=$($env:SITE)/logs,$remote" "-dest:contentPath=$PWD\remote-logs" -allowUntrusted
+          Get-ChildItem remote-logs -ErrorAction SilentlyContinue | % { "== $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+          exit 0
